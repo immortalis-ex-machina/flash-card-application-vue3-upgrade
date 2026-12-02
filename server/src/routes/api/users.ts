@@ -1,13 +1,11 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
+import * as argon2 from 'argon2';
 
 const router = express.Router();
 
 import { userSchema } from '../../models/userSchema';
-
-import bcrypt from 'bcrypt';
-const saltRounds = 10;
 
 if (process.env.NODE_ENV !== 'production') {
   const result = dotenv.config();
@@ -36,9 +34,9 @@ router.post('/login', async (req, res) => {
       // The user couldn't be found
       res.sendStatus(202);
     } else {
-      const passwordMatch = await bcrypt.compare(
-        myPlaintextPassword,
+      const passwordMatch = await argon2.verify(
         user.userPassword,
+        myPlaintextPassword,
       );
       if (passwordMatch) {
         res.send(user);
@@ -69,19 +67,11 @@ router.post('/', async (req, res) => {
       const user = new User();
       user.userName = req.body.userName;
       const myPlaintextPassword = req.body.userPassword;
-      bcrypt.hash(myPlaintextPassword, saltRounds, async function (err, hash) {
-        if (err) {
-          console.log('error hashing password:', err);
-        }
-        user.userPassword = hash;
-        try {
-          await user.save();
-          res.status(201).json(user);
-        } catch (err) {
-          console.log(err);
-          res.status(500).send('Error saving the user.');
-        }
+      user.userPassword = await argon2.hash(myPlaintextPassword, {
+        type: argon2.argon2id,
       });
+      await user.save();
+      res.status(201).json(user);
       return;
     }
     if (user) {
@@ -91,6 +81,7 @@ router.post('/', async (req, res) => {
     }
   } catch (err) {
     console.log(err);
+    res.status(500).send('Error saving the user.');
   }
 });
 
