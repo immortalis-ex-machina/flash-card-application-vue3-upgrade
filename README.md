@@ -11,10 +11,10 @@ You can create a free account and log in to try out the flashcard app. It is hos
 Using responsive styling, the webpage looks great on both large and small screens.
 
 ## A Note About the Project's Early Days
-Note: the first two months of this project's code can be found at https://github.com/abasile1-tech/flash-card-application-early-days (at the time, I wanted a clean slate, so I moved my code into this current repository).
+Note: the first two months of this project's code can be found at https://github.com/immortalis-ex-machina/flash-card-application-early-days (at the time, I wanted a clean slate, so I moved my code into this current repository).
 
 ## Upgraded to Vue 3
-This project has been upgraded from Vue 2 to Vue 3. It has also been upgraded to use TypeScript and node version 20 instead of node version 16. You can view the original Vue 2 project (before the upgrade) at https://github.com/abasile1-tech/flash-card-application
+This project has been upgraded from Vue 2 to Vue 3. It has also been upgraded to use TypeScript and node version 20 instead of node version 16. You can view the original Vue 2 project (before the upgrade) at https://github.com/immortalis-ex-machina/flash-card-application
 
 ## :arrow_right: Setting up
 
@@ -89,24 +89,24 @@ There is also a Cypress testing suite in the client folder. **cd** into the clie
 - Save each user's preference for dark or light mode in the database and load that preference the next time that they log in.
 
 ## Videos
-https://github.com/abasile1-tech/flash-card-application-vue3-upgrade/assets/59401762/d25a2c87-f0c1-48b2-9ba8-a83e711802cd
+https://github.com/immortalis-ex-machina/flash-card-application-vue3-upgrade/assets/59401762/d25a2c87-f0c1-48b2-9ba8-a83e711802cd
 
-https://github.com/abasile1-tech/flash-card-application-vue3-upgrade/assets/59401762/d3ea631d-ea92-4a20-9699-ca5749442e0b
+https://github.com/immortalis-ex-machina/flash-card-application-vue3-upgrade/assets/59401762/d3ea631d-ea92-4a20-9699-ca5749442e0b
 
 ## :camera_flash: Screenshots
 
-![login_page](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/login_page.PNG?raw=true)
-![sign_up_page](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/sign_up_page.PNG?raw=true)
-![welcome_page](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/welcome_page.PNG?raw=true)
-![spanish_el_libro_front](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/spanish_el_libro_front.PNG?raw=true)
-![spanish_el_libro_back](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/spanish_el_libro_back.PNG?raw=true)
-![showing_off_hamburger_menu](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/showing_off_hamburger_menu.PNG?raw=true)
-![JavaScript_deck_new](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/JavaScript_deck_new.PNG?raw=true)
-![JavaScript_comment_card_front](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/JavaScript_comment_card_front.PNG?raw=true)
-![JavaScript_comment_card_back](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/JavaScript_comment_card_back.PNG?raw=true)
-![decks_showing_off_dark_mode_hamburger_menu](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/decks_showing_off_dark_mode_hamburger_menu.PNG?raw=true)
-![decks_showing_off_light_mode](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/decks_showing_off_light_mode.PNG?raw=true)
-![iphone12_decks](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/iphone12_decks.PNG?raw=true)
-![iphone12_hamburger_menu](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/iphone12_hamburger_menu.PNG?raw=true)
-![iphone12_login_light](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/iphone12_login_light.PNG?raw=true)
-![iphone12_spanish](https://github.com/abasile1-tech/flash-card-application/blob/main/screenshots/iphone12_spanish.PNG?raw=true)
+![login_page](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/login_page.PNG?raw=true)
+![sign_up_page](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/sign_up_page.PNG?raw=true)
+![welcome_page](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/welcome_page.PNG?raw=true)
+![spanish_el_libro_front](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/spanish_el_libro_front.PNG?raw=true)
+![spanish_el_libro_back](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/spanish_el_libro_back.PNG?raw=true)
+![showing_off_hamburger_menu](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/showing_off_hamburger_menu.PNG?raw=true)
+![JavaScript_deck_new](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/JavaScript_deck_new.PNG?raw=true)
+![JavaScript_comment_card_front](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/JavaScript_comment_card_front.PNG?raw=true)
+![JavaScript_comment_card_back](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/JavaScript_comment_card_back.PNG?raw=true)
+![decks_showing_off_dark_mode_hamburger_menu](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/decks_showing_off_dark_mode_hamburger_menu.PNG?raw=true)
+![decks_showing_off_light_mode](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/decks_showing_off_light_mode.PNG?raw=true)
+![iphone12_decks](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/iphone12_decks.PNG?raw=true)
+![iphone12_hamburger_menu](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/iphone12_hamburger_menu.PNG?raw=true)
+![iphone12_login_light](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/iphone12_login_light.PNG?raw=true)
+![iphone12_spanish](https://github.com/immortalis-ex-machina/flash-card-application/blob/main/screenshots/iphone12_spanish.PNG?raw=true)
