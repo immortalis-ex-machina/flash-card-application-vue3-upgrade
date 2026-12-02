@@ -1,3 +1,5 @@
 node_modules
 future_directions.txt
 .env
+*.log
+/.npm-upgrade-cache/
