@@ -226,7 +226,7 @@
             :key="option.name"
             v-for="option in optionList"
           >
-            {{ option.name }}
+            {{ voiceLabel(option) }}
           </option>
         </select>
         <em v-if="isListeningForSpeech">Listening to you...</em>
@@ -535,6 +535,15 @@ export default {
     this.recordingAudio?.pause();
   },
   methods: {
+    voiceLabel(option: Option) {
+      if (!option.lang || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Arabic}\p{Script=Cyrillic}]/u.test(option.name)) return option.name;
+      try {
+        const language = new Intl.DisplayNames(['en'], { type: 'language' }).of(option.lang);
+        return language ? `${option.name} — ${language}` : option.name;
+      } catch {
+        return option.name;
+      }
+    },
     resetRecording() {
       this.recordingLookupId++;
       this.recordingAudio?.pause();
