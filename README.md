@@ -31,6 +31,10 @@ clientDIST = "/../../client/dist/"
 - Once those are updated **cd** into the client and run `npm install` and `npm run build`. This will generate a dist folder to be served. Then open a new terminal tab and **cd** to the server folder and run `npm install` and `npm run start`. Open localhost:5000 in web browser.
 - Please note that this project uses Node version 20.10.0 (use nvm, the node version manager to control which version of node you are using).
 
+### Local development with Vite
+
+Set up MongoDB and the server `.env` as described above, then start the server with `npm run dev` in the `server` directory and Vite with `npm run dev` in the `client` directory. Open the URL printed by Vite (normally `http://localhost:5173`). Vite forwards `/api` requests to the Express server on port 5000. If the Vite configuration changes, restart Vite.
+
 ## Vitest Testing (Unit Tests)
 
 There is a Vitest unit testing suite in the client folder. **cd** into the client folder and run `npm run test` to run the Vitest tests.

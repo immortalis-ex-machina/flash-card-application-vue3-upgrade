@@ -151,7 +151,7 @@ export default {
         this.clearLogInInputs();
         return;
       }
-      const responseFromUsers = await axios.post(url + '/login', {
+      const responseFromUsers = await axios.post(url + 'login', {
         userName: this.userNameInput,
         userPassword: this.passwordInput,
       });

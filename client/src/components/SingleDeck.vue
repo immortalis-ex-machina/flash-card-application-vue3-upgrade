@@ -219,24 +219,48 @@
         <em v-if="!isListeningForSpeech && speechInputResult != ''"
           >{{ speechScore }}% Correct</em
         >
-        <select id="selectBlock" v-if="!isMobile" v-model="selectedLanguage">
-          <option disabled value="">Please select a language:</option>
-          <option
-            :value="option.name"
-            :key="option.name"
-            v-for="option in optionList"
-          >
-            {{ option.name }}
-          </option>
-        </select>
+        <div class="voiceSettings">
+          <div class="voiceField">
+            <label for="languageSearch">Language</label>
+            <input id="languageSearch" v-model="languageSearch" list="languageOptions" type="search" placeholder="Search or choose a language" autocomplete="off" @input="selectLanguageFromSearch" />
+            <datalist id="languageOptions">
+              <option v-for="language in availableLanguages" :key="language.code" :value="language.name" />
+            </datalist>
+          </div>
+          <div class="voiceField">
+            <label for="selectBlock">Computer voice</label>
+            <select id="selectBlock" v-model="selectedLanguage" @change="saveVoicePreference">
+              <option value="">{{ recordingLanguage ? 'Default voice' : 'Select a language first' }}</option>
+              <option v-for="option in filteredVoices" :key="option.name" :value="option.name">
+                {{ voiceLabel(option) }}
+              </option>
+            </select>
+          </div>
+        </div>
         <em v-if="isListeningForSpeech">Listening to you...</em>
         <em v-if="!isListeningForSpeech && speechInputResult != ''">{{
           speechInputResult
         }}</em>
-        <br />
-        <button class="cardButton" v-on:click="readCard">Listen</button>
-        <button class="cardButton" v-on:click="getSpeechInput">Speak</button>
-        <br />
+        <div class="audioActions">
+          <button class="cardButton" v-on:click="readCard">Computer voice</button>
+          <button v-if="emittedObject.cards?.length && !addCardFront && !addCardBack" class="cardButton" :disabled="recordingLoading" @click="playRecording">
+            {{ recordingLoading ? 'Finding recording...' : 'Human recording' }}
+          </button>
+          <button class="cardButton" v-on:click="getSpeechInput">Speak</button>
+        </div>
+        <div v-if="recordingOptions.length > 1" class="voiceField recordingChoice">
+          <label for="recordingChoice">Recording</label>
+          <select id="recordingChoice" v-model="recordingIndex">
+            <option v-for="(item, index) in recordingOptions" :key="item.url" :value="index">{{ item.author }} — region unknown</option>
+          </select>
+        </div>
+        <p v-if="recording" class="recordingCredit">
+          Recording by {{ recording.author }} · Region unknown ·
+          <a :href="recording.page" target="_blank" rel="noopener noreferrer">Source and licence</a>
+          <template v-if="recording.license"> · <a v-if="recording.licenseUrl" :href="recording.licenseUrl" target="_blank" rel="noopener noreferrer">{{ recording.license }}</a><template v-else>{{ recording.license }}</template></template>
+        </p>
+        <p v-else-if="!recordingError" class="recordingCredit">Human recordings may not be available for every card.</p>
+        <p v-if="recordingError" class="recordingCredit" role="status">{{ recordingError }}</p>
         <div id="arrowsDiv">
           <img
             id="cardNavigationButton1"
@@ -357,6 +381,37 @@
 <script lang="ts">
 import axios from 'axios';
 const url = '/api/decks/';
+type Recording = { url: string; page: string; license: string; licenseUrl: string; author: string };
+const recordingCache = new Map<string, Recording[]>();
+const recordingCacheStorageKey = 'flashcardRecordingCacheV1';
+const recordingCacheLifetime = 7 * 24 * 60 * 60 * 1000;
+function loadRecordingCache(key: string): Recording[] | undefined {
+  if (recordingCache.has(key)) return recordingCache.get(key);
+  try {
+    const entries = JSON.parse(localStorage.getItem(recordingCacheStorageKey) ?? '{}');
+    const entry = entries[key];
+    if (entry && Date.now() - entry.savedAt < recordingCacheLifetime && Array.isArray(entry.recordings)) {
+      const recordings = entry.recordings as Recording[];
+      recordingCache.set(key, recordings);
+      return recordings;
+    }
+  } catch { /* Continue without persistent storage. */ }
+  return undefined;
+}
+function saveRecordingCache(key: string, recordings: Recording[]) {
+  recordingCache.set(key, recordings);
+  try {
+    const entries = JSON.parse(localStorage.getItem(recordingCacheStorageKey) ?? '{}');
+    entries[key] = { savedAt: Date.now(), recordings };
+    const recent = Object.entries(entries).sort((a, b) => (b[1] as { savedAt: number }).savedAt - (a[1] as { savedAt: number }).savedAt).slice(0, 100);
+    localStorage.setItem(recordingCacheStorageKey, JSON.stringify(Object.fromEntries(recent)));
+  } catch { /* Keep the in-memory cache if storage is unavailable. */ }
+}
+// Lingua Libre category codes for commonly supported browser voices.
+const recordingLanguages: Record<string, string> = {
+  fr: 'fra', en: 'eng', es: 'spa', de: 'deu', it: 'ita',
+  pt: 'por', nl: 'nld', ja: 'jpn', ko: 'kor', ru: 'rus',
+};
 
 try {
   var speechSynthesis = window.speechSynthesis;
@@ -395,6 +450,8 @@ interface Data {
   editCardButtonPressed: boolean;
   optionList: Option[];
   selectedLanguage: string;
+  recordingLanguage: string;
+  languageSearch: string;
   isMobile: boolean;
   deckSearchInput: string;
   deckIsShuffled: boolean;
@@ -404,6 +461,12 @@ interface Data {
   isListeningForSpeech: boolean;
   speechInputResult: string;
   speechScore: number;
+  recordingOptions: Recording[];
+  recordingIndex: number;
+  recordingError: string;
+  recordingLookupId: number;
+  recordingAudio: HTMLAudioElement | null;
+  recordingLoading: boolean;
 }
 
 interface Card {
@@ -483,6 +546,8 @@ export default {
       editCardButtonPressed: false,
       optionList: [],
       selectedLanguage: '',
+      recordingLanguage: '',
+      languageSearch: '',
       isMobile: isMobile,
       deckSearchInput: '',
       deckIsShuffled: false,
@@ -492,9 +557,170 @@ export default {
       isListeningForSpeech: false,
       speechInputResult: '',
       speechScore: 0,
+      recordingOptions: [],
+      recordingIndex: 0,
+      recordingError: '',
+      recordingLookupId: 0,
+      recordingAudio: null,
+      recordingLoading: false,
     };
   },
+  computed: {
+    availableLanguages(): Array<{ code: string; name: string }> {
+      const codes = new Set(Object.keys(recordingLanguages));
+      this.optionList.forEach((voice: Option) => {
+        const code = voice.lang?.toLowerCase().split('-')[0];
+        if (code) codes.add(code);
+      });
+      const names = new Intl.DisplayNames(['en'], { type: 'language' });
+      return [...codes].map((code) => ({ code, name: names.of(code) ?? code }))
+        .filter((language) => language.code === this.recordingLanguage || language.name.toLowerCase().includes(this.languageSearch.toLowerCase().trim()))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+    filteredVoices(): Option[] {
+      return this.optionList.filter((voice: Option) => voice.lang?.toLowerCase().split('-')[0] === this.recordingLanguage);
+    },
+    recording(): Recording | null {
+      return this.recordingOptions[this.recordingIndex] ?? null;
+    },
+  },
+  watch: {
+    cardPrompt: {
+      handler() {
+        this.resetRecording();
+      },
+    },
+    recordingLanguage() {
+      this.resetRecording();
+      if (this.recordingLanguage) {
+        this.languageSearch = new Intl.DisplayNames(['en'], { type: 'language' }).of(this.recordingLanguage) ?? this.recordingLanguage;
+      }
+      try {
+        localStorage.setItem('flashcardLanguage', this.recordingLanguage);
+        const savedVoice = localStorage.getItem(`flashcardVoice:${this.recordingLanguage}`) ?? '';
+        this.selectedLanguage = this.filteredVoices.some((voice: Option) => voice.name === savedVoice) ? savedVoice : '';
+      } catch { this.selectedLanguage = ''; }
+    },
+    recordingIndex() {
+      this.recordingAudio?.pause();
+    },
+  },
+  beforeUnmount() {
+    this.recordingLookupId++;
+    this.recordingAudio?.pause();
+  },
   methods: {
+    selectLanguageFromSearch() {
+      const input = this.languageSearch.trim().toLocaleLowerCase();
+      const match = this.availableLanguages.find((language: { code: string; name: string }) => language.name.toLocaleLowerCase() === input);
+      this.recordingLanguage = match?.code ?? '';
+    },
+    saveVoicePreference() {
+      try {
+        if (this.recordingLanguage) localStorage.setItem(`flashcardVoice:${this.recordingLanguage}`, this.selectedLanguage);
+      } catch { /* Storage is optional. */ }
+    },
+    voiceLabel(option: Option) {
+      if (!option.lang || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Arabic}\p{Script=Cyrillic}]/u.test(option.name)) return option.name;
+      try {
+        const language = new Intl.DisplayNames(['en'], { type: 'language' }).of(option.lang);
+        return language ? `${option.name} — ${language}` : option.name;
+      } catch {
+        return option.name;
+      }
+    },
+    resetRecording() {
+      this.recordingLookupId++;
+      this.recordingAudio?.pause();
+      this.recordingAudio = null;
+      this.recordingOptions = [];
+      this.recordingIndex = 0;
+      this.recordingError = '';
+      this.recordingLoading = false;
+    },
+    async findRecording() {
+      const lookupId = ++this.recordingLookupId;
+      this.recordingAudio?.pause();
+      this.recordingAudio = null;
+      this.recordingOptions = [];
+      this.recordingIndex = 0;
+      this.recordingError = '';
+      const text = this.cardPrompt.trim();
+      if (!text || text.length > 150 || !this.emittedObject.cards?.length) {
+        this.recordingError = 'No recording is available for this card.';
+        return null;
+      }
+      if (!this.recordingLanguage) {
+        this.recordingError = 'Select a language first.';
+        return null;
+      }
+      const language = recordingLanguages[this.recordingLanguage];
+      if (!language) {
+        this.recordingError = 'Recordings are not yet supported for this language.';
+        return null;
+      }
+      const cacheKey = `${language}:${text}`;
+      const cached = loadRecordingCache(cacheKey);
+      if (cached !== undefined) {
+        this.recordingOptions = cached;
+        if (!this.recording) this.recordingError = 'No exact recording was found. Try the computer voice instead.';
+        return this.recording;
+      }
+
+      this.recordingLoading = true;
+      const params = new URLSearchParams({
+        action: 'query', format: 'json', origin: '*', prop: 'imageinfo',
+        iiprop: 'url|extmetadata', generator: 'search', gsrnamespace: '6', gsrlimit: '50',
+        gsrsearch: `incategory:"Lingua Libre pronunciation-${language}" "${text.replace(/["\\]/g, ' ')}"`,
+      });
+      try {
+        const response = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`);
+        if (!response.ok) throw new Error('Recording lookup failed');
+        const result = await response.json();
+        if (result.error) throw new Error('Recording lookup failed');
+        if (lookupId !== this.recordingLookupId) return null;
+        const pages = Object.values(result.query?.pages ?? {}) as Array<{
+          title: string; index?: number;
+          imageinfo?: Array<{ url: string; descriptionurl: string; extmetadata?: { LicenseShortName?: { value: string }; LicenseUrl?: { value: string }; Artist?: { value: string } } }>;
+        }>;
+        const normalizedText = text.replace(/_/g, ' ').normalize('NFC').toLocaleLowerCase();
+        const matches = pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).filter((page) => {
+          const title = page.title.replace(/_/g, ' ').normalize('NFC');
+          return title.startsWith('File:LL-') && title.includes(`(${language})-`) &&
+            title.toLocaleLowerCase().endsWith(`-${normalizedText}.wav`) && page.imageinfo?.[0];
+        });
+        this.recordingOptions = matches.flatMap((match) => {
+          const info = match.imageinfo?.[0];
+          if (!info) return [];
+          const authorElement = document.createElement('div');
+          authorElement.innerHTML = info.extmetadata?.Artist?.value ?? '';
+          const author = authorElement.textContent?.trim() || 'Wikimedia Commons contributor';
+          const licenseUrl = info.extmetadata?.LicenseUrl?.value ?? '';
+          return [{ url: info.url, page: info.descriptionurl, license: info.extmetadata?.LicenseShortName?.value ?? '', licenseUrl: /^https?:\/\//i.test(licenseUrl) ? licenseUrl : '', author }];
+        });
+        saveRecordingCache(cacheKey, this.recordingOptions);
+        if (!this.recording) this.recordingError = 'No exact recording was found. Try the computer voice instead.';
+        return this.recording;
+      } catch {
+        if (lookupId === this.recordingLookupId) this.recordingError = 'Recording lookup is unavailable.';
+        return null;
+      } finally {
+        if (lookupId === this.recordingLookupId) this.recordingLoading = false;
+      }
+    },
+    async playRecording() {
+      const recording = this.recording ?? await this.findRecording();
+      if (!recording) return;
+      this.recordingAudio?.pause();
+      const audio = new Audio(recording.url);
+      this.recordingAudio = audio;
+      this.recordingError = '';
+      try {
+        await audio.play();
+      } catch {
+        this.recordingError = 'Could not play the recording.';
+      }
+    },
     returnToLoginPage() {
       localStorage.removeItem('emittedUser._id');
       localStorage.removeItem('emittedObject._id');
@@ -659,6 +885,8 @@ export default {
     populateVoiceList() {
       try {
         this.optionList = speechSynthesis.getVoices();
+        const savedVoice = localStorage.getItem(`flashcardVoice:${this.recordingLanguage}`);
+        if (savedVoice && this.filteredVoices.some((voice: Option) => voice.name === savedVoice)) this.selectedLanguage = savedVoice;
       } catch (err) {
         console.log('Error with getVoices in populateVoiceList.\n');
       }
@@ -685,7 +913,8 @@ export default {
           (item) => item.name === this.selectedLanguage
         );
         let utterance = new SpeechSynthesisUtterance(this.cardPrompt);
-        utterance.voice = language[0] as SpeechSynthesisVoice;
+        if (language[0]) utterance.voice = language[0] as SpeechSynthesisVoice;
+        else if (this.recordingLanguage) utterance.lang = this.recordingLanguage;
         speechSynthesis.speak(utterance);
       } catch (err) {
         console.log('Error with speechSynthesis for readCard.\n');
@@ -750,7 +979,7 @@ export default {
       if (language[0]) {
         recognition.lang = language[0].lang ? language[0].lang : 'en-US';
       } else {
-        recognition.lang = 'en-US';
+        recognition.lang = this.recordingLanguage || 'en-US';
       }
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
@@ -1210,6 +1439,7 @@ export default {
       );
     }
 
+    try { this.recordingLanguage = localStorage.getItem('flashcardLanguage') ?? ''; } catch { /* Storage is optional. */ }
     this.populateVoiceList();
     try {
       if (speechSynthesis.onvoiceschanged !== undefined) {
@@ -1257,7 +1487,77 @@ export default {
 }
 
 #cardButtonsDiv {
-  vertical-align: 40%;
+  width: 100%;
+}
+
+.voiceSettings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  text-align: left;
+}
+
+.voiceField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  text-align: left;
+}
+
+.voiceField label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.voiceField input,
+.voiceField select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.6rem;
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #242424;
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.audioActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.15rem;
+}
+
+.audioActions .cardButton {
+  height: auto;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.recordingChoice {
+  margin-top: 0.9rem;
+}
+
+.recordingCredit {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.recordingCredit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 #singleDeck_css {
@@ -1335,19 +1635,22 @@ export default {
 
 .cardPromptClass2 {
   font-size: x-large;
+  margin: 1.5rem 0 0;
+  overflow-wrap: anywhere;
 }
 
 .card {
+  box-sizing: border-box;
   border: 0.1em;
   border-radius: 0.5em;
-  padding: 0em 0em 1.5em 0em;
-  width: 80%;
-  max-width: 20em;
-  height: 60%;
+  padding: 1.25rem;
+  width: min(92%, 29rem);
+  max-width: 29rem;
+  height: auto;
   margin: auto;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  align-items: center;
   background-color: var(--primary-color);
   color: var(--tertiary-color);
   box-shadow: 0 4px 8px 0 rgb(0 0 0 / 20%), 0 6px 20px 0 rgb(0 0 0 / 19%);
@@ -1379,7 +1682,21 @@ export default {
 
 #arrowsDiv {
   display: flex;
-  justify-content: space-evenly;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+#arrowsDiv .cardButton {
+  margin-top: 0;
+}
+
+@media (max-width: 400px) {
+  .voiceSettings {
+    grid-template-columns: 1fr;
+  }
+
 }
 
 select {

@@ -27,6 +27,7 @@ describe("Testing SingleDeck Component Methods", () => {
 
   afterEach(() => {
     app.unmount();
+    vi.unstubAllGlobals();
   });
 
   test("correctly updates the index by 1 when updateCardIndex(1) is called", () => {
@@ -73,5 +74,54 @@ describe("Testing SingleDeck Component Methods", () => {
     obj.flipCard();
     expect(obj.cardSide).toBe("Front");
     expect(obj.cardPrompt).toBe("foo");
+  });
+
+  test("looks up a recording only on request and reuses it when revisiting a card", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ query: { pages: {
+      1: { title: "File:LL-Q150 (fra)-Example-testword.wav", imageinfo: [{
+        url: "https://upload.wikimedia.org/test.wav", descriptionurl: "https://commons.wikimedia.org/wiki/File:test",
+        extmetadata: { Artist: { value: "Example" }, LicenseShortName: { value: "CC BY 4.0" } },
+      }] },
+    } } }) });
+    vi.stubGlobal("fetch", fetchMock);
+    obj.recordingLanguage = "fr";
+    obj.cardPrompt = "testword";
+    await nextTick();
+    expect(fetchMock).not.toHaveBeenCalled();
+    await obj.findRecording();
+    expect(obj.recording?.author).toBe("Example");
+    obj.cardPrompt = "another word";
+    await nextTick();
+    obj.cardPrompt = "testword";
+    await nextTick();
+    await obj.findRecording();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("does not apply results after the card changes during a lookup", async () => {
+    let resolveFetch!: (value: unknown) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((resolve) => { resolveFetch = resolve; })));
+    obj.recordingLanguage = "fr";
+    obj.cardPrompt = "pendingword";
+    await nextTick();
+    const lookup = obj.findRecording();
+    obj.cardPrompt = "another word";
+    await nextTick();
+    resolveFetch({ ok: true, json: async () => ({ query: { pages: {
+      1: { title: "File:LL-Q150 (fra)-Example-pendingword.wav", imageinfo: [{ url: "https://upload.wikimedia.org/test.wav", descriptionurl: "https://commons.wikimedia.org/wiki/File:test" }] },
+    } } }) });
+    await lookup;
+    expect(obj.recording).toBeNull();
+  });
+
+  test("selects a language from the searchable field and clears it for unmatched text", async () => {
+    obj.languageSearch = "Japanese";
+    obj.selectLanguageFromSearch();
+    await nextTick();
+    expect(obj.recordingLanguage).toBe("ja");
+    obj.languageSearch = "Japanese extra";
+    obj.selectLanguageFromSearch();
+    await nextTick();
+    expect(obj.recordingLanguage).toBe("");
   });
 });
