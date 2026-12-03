@@ -219,7 +219,7 @@
         <em v-if="!isListeningForSpeech && speechInputResult != ''"
           >{{ speechScore }}% Correct</em
         >
-        <select id="selectBlock" v-if="!isMobile" v-model="selectedLanguage">
+        <select id="selectBlock" v-model="selectedLanguage">
           <option disabled value="">Please select a language:</option>
           <option
             :value="option.name"
@@ -235,7 +235,16 @@
         }}</em>
         <br />
         <button class="cardButton" v-on:click="readCard">Listen</button>
+        <button v-if="emittedObject.cards?.length && !addCardFront && !addCardBack" class="cardButton" :disabled="recordingLoading" @click="playRecording">
+          {{ recordingLoading ? 'Finding recording...' : 'Listen to recording' }}
+        </button>
         <button class="cardButton" v-on:click="getSpeechInput">Speak</button>
+        <p v-if="recording" class="recordingCredit">
+          Recording by {{ recording.author }} ·
+          <a :href="recording.page" target="_blank" rel="noopener noreferrer">Source and licence</a>
+          <template v-if="recording.license"> · {{ recording.license }}</template>
+        </p>
+        <p v-if="recordingError" role="status">{{ recordingError }}</p>
         <br />
         <div id="arrowsDiv">
           <img
@@ -357,6 +366,13 @@
 <script lang="ts">
 import axios from 'axios';
 const url = '/api/decks/';
+type Recording = { url: string; page: string; license: string; author: string };
+const recordingCache = new Map<string, Recording | null>();
+// Lingua Libre category codes for commonly supported browser voices.
+const recordingLanguages: Record<string, string> = {
+  fr: 'fra', en: 'eng', es: 'spa', de: 'deu', it: 'ita',
+  pt: 'por', nl: 'nld', ja: 'jpn', ko: 'kor', ru: 'rus',
+};
 
 try {
   var speechSynthesis = window.speechSynthesis;
@@ -404,6 +420,11 @@ interface Data {
   isListeningForSpeech: boolean;
   speechInputResult: string;
   speechScore: number;
+  recording: Recording | null;
+  recordingError: string;
+  recordingLookupId: number;
+  recordingAudio: HTMLAudioElement | null;
+  recordingLoading: boolean;
 }
 
 interface Card {
@@ -492,9 +513,114 @@ export default {
       isListeningForSpeech: false,
       speechInputResult: '',
       speechScore: 0,
+      recording: null,
+      recordingError: '',
+      recordingLookupId: 0,
+      recordingAudio: null,
+      recordingLoading: false,
     };
   },
+  watch: {
+    cardPrompt: {
+      handler() {
+        this.resetRecording();
+      },
+    },
+    selectedLanguage() {
+      this.resetRecording();
+    },
+  },
+  beforeUnmount() {
+    this.recordingLookupId++;
+    this.recordingAudio?.pause();
+  },
   methods: {
+    resetRecording() {
+      this.recordingLookupId++;
+      this.recordingAudio?.pause();
+      this.recordingAudio = null;
+      this.recording = null;
+      this.recordingError = '';
+      this.recordingLoading = false;
+    },
+    async findRecording() {
+      const lookupId = ++this.recordingLookupId;
+      this.recordingAudio?.pause();
+      this.recordingAudio = null;
+      this.recording = null;
+      this.recordingError = '';
+      const text = this.cardPrompt.trim();
+      if (!text || text.length > 150 || !this.emittedObject.cards?.length) {
+        this.recordingError = 'No recording is available for this card.';
+        return null;
+      }
+      const voice = this.optionList.find((option: Option) => option.name === this.selectedLanguage);
+      if (!voice?.lang) {
+        this.recordingError = 'Select a language first.';
+        return null;
+      }
+      const language = recordingLanguages[voice.lang.toLowerCase().split('-')[0]];
+      if (!language) {
+        this.recordingError = 'Recordings are not yet supported for this language.';
+        return null;
+      }
+      const cacheKey = `${language}:${text}`;
+      if (recordingCache.has(cacheKey)) {
+        this.recording = recordingCache.get(cacheKey) ?? null;
+        if (!this.recording) this.recordingError = 'No recording was found for this card.';
+        return this.recording;
+      }
+
+      this.recordingLoading = true;
+      const params = new URLSearchParams({
+        action: 'query', format: 'json', origin: '*', prop: 'imageinfo',
+        iiprop: 'url|extmetadata', generator: 'search', gsrnamespace: '6', gsrlimit: '50',
+        gsrsearch: `incategory:"Lingua Libre pronunciation-${language}" "${text.replace(/["\\]/g, ' ')}"`,
+      });
+      try {
+        const response = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`);
+        if (!response.ok) throw new Error('Recording lookup failed');
+        const result = await response.json();
+        if (result.error) throw new Error('Recording lookup failed');
+        if (lookupId !== this.recordingLookupId) return null;
+        const pages = Object.values(result.query?.pages ?? {}) as Array<{
+          title: string; index?: number;
+          imageinfo?: Array<{ url: string; descriptionurl: string; extmetadata?: { LicenseShortName?: { value: string }; Artist?: { value: string } } }>;
+        }>;
+        const normalizedText = text.replace(/_/g, ' ').normalize('NFC').toLocaleLowerCase();
+        const match = pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).find((page) => {
+          const title = page.title.replace(/_/g, ' ').normalize('NFC');
+          return title.startsWith('File:LL-') && title.includes(`(${language})-`) &&
+            title.toLocaleLowerCase().endsWith(`-${normalizedText}.wav`) && page.imageinfo?.[0];
+        });
+        const info = match?.imageinfo?.[0];
+        const authorElement = document.createElement('div');
+        authorElement.innerHTML = info?.extmetadata?.Artist?.value ?? '';
+        const author = authorElement.textContent?.trim() || 'Wikimedia Commons contributor';
+        this.recording = info ? { url: info.url, page: info.descriptionurl, license: info.extmetadata?.LicenseShortName?.value ?? '', author } : null;
+        recordingCache.set(cacheKey, this.recording);
+        if (!this.recording) this.recordingError = 'No recording was found for this card.';
+        return this.recording;
+      } catch {
+        if (lookupId === this.recordingLookupId) this.recordingError = 'Recording lookup is unavailable.';
+        return null;
+      } finally {
+        if (lookupId === this.recordingLookupId) this.recordingLoading = false;
+      }
+    },
+    async playRecording() {
+      const recording = this.recording ?? await this.findRecording();
+      if (!recording) return;
+      this.recordingAudio?.pause();
+      const audio = new Audio(recording.url);
+      this.recordingAudio = audio;
+      this.recordingError = '';
+      try {
+        await audio.play();
+      } catch {
+        this.recordingError = 'Could not play the recording.';
+      }
+    },
     returnToLoginPage() {
       localStorage.removeItem('emittedUser._id');
       localStorage.removeItem('emittedObject._id');
