@@ -1,5 +1,7 @@
 <template>
   <div id="singleDeck_css">
+    <p v-if="reordering" role="status">Saving card order...</p>
+    <fieldset class="deckContent" :disabled="reordering" :class="{ savingOrder: reordering }">
     <div id="welcomeUser">
       <div id="websiteIcon">
         <img
@@ -243,7 +245,7 @@
         }}</em>
         <div class="audioActions">
           <button class="cardButton" v-on:click="readCard">Computer voice</button>
-          <button v-if="emittedObject.cards?.length && !addCardFront && !addCardBack" class="cardButton" :disabled="recordingLoading" @click="playRecording">
+          <button v-if="emittedObject.cards?.length && !addCardFront && !addCardBack" class="cardButton" :disabled="recordingLoading" title="Human recordings may not be available for every card." @click="playRecording">
             {{ recordingLoading ? 'Finding recording...' : 'Human recording' }}
           </button>
           <button class="cardButton" v-on:click="getSpeechInput">Speak</button>
@@ -259,7 +261,6 @@
           <a :href="recording.page" target="_blank" rel="noopener noreferrer">Source and licence</a>
           <template v-if="recording.license"> · <a v-if="recording.licenseUrl" :href="recording.licenseUrl" target="_blank" rel="noopener noreferrer">{{ recording.license }}</a><template v-else>{{ recording.license }}</template></template>
         </p>
-        <p v-else-if="!recordingError" class="recordingCredit">Human recordings may not be available for every card.</p>
         <p v-if="recordingError" class="recordingCredit" role="status">{{ recordingError }}</p>
         <div id="arrowsDiv">
           <img
@@ -345,6 +346,29 @@
       Edit Card
     </button>
 
+    <button v-if="emittedObject.cards?.length > 1 && !addCardFront && !addCardBack && !editCardButtonPressed && !deleteCardButtonPressed"
+      class="cardButton" type="button" @click="openMoveDialog">Move card</button>
+    <dialog ref="moveDialog" class="moveDialog" aria-labelledby="moveDialogTitle" @cancel="cancelMoveDialog" @close="moveDialogOpen = false">
+      <h2 id="moveDialogTitle">Move card</h2>
+      <p v-if="deckIsShuffled">Un-shuffle the deck to move cards.</p>
+      <form v-else @submit.prevent="moveCard" novalidate>
+        <label for="movePosition">Move this card to position</label>
+        <input id="movePosition" type="number" min="1" :max="emittedObject.cards?.length" v-model.number="movePosition" />
+        <p v-if="reorderMessage && !reorderSuccess" class="moveError" role="status">{{ reorderMessage }}</p>
+        <p v-if="reordering" role="status">Saving card order...</p>
+        <div class="moveDialogActions">
+          <button type="button" @click="closeMoveDialog">Cancel</button>
+          <button type="submit">Move card</button>
+        </div>
+      </form>
+      <button v-if="deckIsShuffled" type="button" @click="closeMoveDialog">Close</button>
+    </dialog>
+    <div v-if="reorderMessage && (reorderSuccess || !moveDialogOpen)" class="reorderNotification" :class="{ success: reorderSuccess }" role="status">
+      <span class="notificationIcon" aria-hidden="true">{{ reorderSuccess ? '✓' : '!' }}</span>
+      <span>{{ reorderMessage }}</span>
+      <button type="button" class="notificationDismiss" aria-label="Dismiss notification" @click="reorderMessage = ''">×</button>
+    </div>
+
     <div class="snackbar" id="snackbar1">
       There is only one card in the deck. Please add more cards.
     </div>
@@ -373,6 +397,7 @@
     <div class="snackbar" id="snackbar10">
       Please enter a number greater than zero and try the search again.
     </div>
+    </fieldset>
   </div>
 </template>
 
@@ -467,6 +492,12 @@ interface Data {
   recordingLookupId: number;
   recordingAudio: HTMLAudioElement | null;
   recordingLoading: boolean;
+  movePosition: number | null;
+  moveDialogOpen: boolean;
+  reordering: boolean;
+  reorderMessage: string;
+  reorderSuccess: boolean;
+  reorderMessageTimer: ReturnType<typeof setTimeout> | null;
 }
 
 interface Card {
@@ -563,6 +594,12 @@ export default {
       recordingLookupId: 0,
       recordingAudio: null,
       recordingLoading: false,
+      movePosition: null,
+      moveDialogOpen: false,
+      reordering: false,
+      reorderMessage: '',
+      reorderSuccess: false,
+      reorderMessageTimer: null,
     };
   },
   computed: {
@@ -608,6 +645,7 @@ export default {
   beforeUnmount() {
     this.recordingLookupId++;
     this.recordingAudio?.pause();
+    if (this.reorderMessageTimer !== null) clearTimeout(this.reorderMessageTimer);
   },
   methods: {
     selectLanguageFromSearch() {
@@ -1317,6 +1355,70 @@ export default {
       //advance route back to the Welcome Page
       this.$router.push({ path: '/welcome' });
     },
+    openMoveDialog() {
+      if (this.reorderMessageTimer !== null) {
+        clearTimeout(this.reorderMessageTimer);
+        this.reorderMessageTimer = null;
+      }
+      this.movePosition = null;
+      this.reorderMessage = '';
+      this.moveDialogOpen = true;
+      (this.$refs.moveDialog as HTMLDialogElement).showModal();
+    },
+    closeMoveDialog() {
+      if (this.reordering) return;
+      (this.$refs.moveDialog as HTMLDialogElement).close();
+      this.reorderMessage = '';
+    },
+    cancelMoveDialog(event: Event) {
+      if (this.reordering) event.preventDefault();
+      else this.reorderMessage = '';
+    },
+    async moveCard() {
+      const cards = this.emittedObject.cards;
+      const position = this.movePosition;
+      if (this.reordering || this.deckIsShuffled || this.addCardFront || this.addCardBack || this.editCardButtonPressed) return;
+      if (this.reorderMessageTimer !== null) {
+        clearTimeout(this.reorderMessageTimer);
+        this.reorderMessageTimer = null;
+      }
+      this.reorderSuccess = false;
+      if (!Number.isInteger(position) || position === null || position < 1 || position > cards.length) {
+        this.reorderMessage = `Enter a position between 1 and ${cards.length}.`;
+        return;
+      }
+      if (position === this.cardsListIndex + 1) {
+        this.reorderMessage = 'This card is already in that position.';
+        return;
+      }
+      this.reordering = true;
+      this.reorderMessage = '';
+      try {
+        const response = await axios.put(url + this.emittedObject._id + '/cards/order', {
+          cardId: cards[this.cardsListIndex]._id,
+          position,
+          expectedOrder: cards.map((card: { _id: string }) => card._id),
+        });
+        const updatedDeck = this.updateAndEmitDeck({ cards: response.data.cards });
+        this.cardsListIndex = position - 1;
+        this.numberSearchInput = position;
+        this.cardId = updatedDeck.cards[this.cardsListIndex]._id;
+        this.movePosition = null;
+        if (this.moveDialogOpen) (this.$refs.moveDialog as HTMLDialogElement).close();
+        this.reorderSuccess = true;
+        this.reorderMessage = `Card moved to position ${position}.`;
+        this.reorderMessageTimer = setTimeout(() => {
+          this.reorderMessage = '';
+          this.reorderMessageTimer = null;
+        }, 3000);
+      } catch (error) {
+        this.reorderMessage = axios.isAxiosError(error) && error.response?.status === 409
+          ? 'The deck has changed. Return to your decks and reopen it before moving cards.'
+          : 'Could not move the card. Please try again.';
+      } finally {
+        this.reordering = false;
+      }
+    },
     // because I am shuffling the emittedObject.cards array, the shuffling is only temporary. The database is not changed in any way.
     shuffleDeck() {
       if (this.emittedObject.cards?.length === 0) {
@@ -1479,6 +1581,72 @@ export default {
 </script>
 
 <style scoped>
+.deckContent {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.savingOrder { pointer-events: none; }
+.moveDialog {
+  box-sizing: border-box;
+  width: min(24rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 1px solid #8c1a62;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #3c2433;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 30%);
+  text-align: left;
+}
+.moveDialog::backdrop { background: rgb(0 0 0 / 50%); }
+.moveDialog h2 { margin: 0 0 1rem; }
+.moveDialog label { display: block; margin-bottom: 0.5rem; }
+.moveDialog input { box-sizing: border-box; width: 100%; padding: 0.5rem; font: inherit; }
+.moveDialogActions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
+.moveDialog button { padding: 0.45rem 0.8rem; font: inherit; cursor: pointer; }
+.moveError { color: #8b2e17; }
+.reorderNotification {
+  position: fixed;
+  z-index: 10;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid #8b5c18;
+  border-radius: 0.65rem;
+  background: #fff7e8;
+  color: #4d3109;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+  text-align: left;
+}
+.reorderNotification.success {
+  border-color: #21734b;
+  background: #eaf8ef;
+  color: #174c32;
+}
+.notificationIcon {
+  flex: none;
+  font-size: 1.2rem;
+  font-weight: bold;
+}
+.notificationDismiss {
+  flex: none;
+  margin-left: auto;
+  padding: 0 0.2rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
 :root {
   --primary-color: #8c1a62;
   --secondary-color: #81175a;

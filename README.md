@@ -83,6 +83,10 @@ There is also a Cypress testing suite in the client folder. **cd** into the clie
 - :white_check_mark: I migrated the project from Vue 2 to Vue 3
 - :white_check_mark: I upgraded from Node 16 to Node 20
 - :white_check_mark: I upgraded from the Jest unit testing framework to the Vitest unit testing framework
+- :white_check_mark: Upgrade client and server dependencies and update the password hashing implementation to Argon2id
+- :white_check_mark: Add human pronunciation recordings from Wikimedia Commons when an exact recording is available, with source and licence information
+- :white_check_mark: Simplify language and voice selection with searchable language names in English and saved preferences
+- :white_check_mark: Add local development support with Vite and proxy API requests to the Express server
 
 ## Future Work
 

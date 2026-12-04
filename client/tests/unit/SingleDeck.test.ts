@@ -3,7 +3,7 @@ import { createApp, nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import SingleDeck from "../../src/components/SingleDeck.vue";
 
-vi.mock("axios", () => ({ default: { get: vi.fn() } }));
+vi.mock("axios", () => ({ default: { get: vi.fn(), put: vi.fn(), isAxiosError: (error: any) => !!error?.isAxiosError } }));
 
 describe("Testing SingleDeck Component Methods", () => {
   let app: ReturnType<typeof createApp>;
@@ -13,9 +13,9 @@ describe("Testing SingleDeck Component Methods", () => {
     const deck = {
       _id: "10938497987519739874",
       cards: [
-        { cardFront: "spam", cardBack: "hool" },
-        { cardFront: "neo", cardBack: "goo" },
-        { cardFront: "foo", cardBack: "bar" },
+        { _id: "a", cardFront: "spam", cardBack: "hool" },
+        { _id: "b", cardFront: "neo", cardBack: "goo" },
+        { _id: "c", cardFront: "foo", cardBack: "bar" },
       ],
       deckName: "Javi",
     };
@@ -27,7 +27,39 @@ describe("Testing SingleDeck Component Methods", () => {
 
   afterEach(() => {
     app.unmount();
+    vi.clearAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  test("moves the current card and keeps it selected", async () => {
+    const cards = obj.emittedObject.cards;
+    vi.mocked(axios.put).mockResolvedValue({ data: { cards: [cards[1], cards[2], cards[0]] } });
+    obj.movePosition = 3;
+    await obj.moveCard();
+    expect(axios.put).toHaveBeenCalledWith(expect.stringContaining('/cards/order'), {
+      cardId: 'a', position: 3, expectedOrder: ['a', 'b', 'c'],
+    });
+    expect(obj.cardsListIndex).toBe(2);
+    expect(obj.cardId).toBe('a');
+    expect(obj.numberSearchInput).toBe(3);
+  });
+
+  test("rejects invalid positions and moves while shuffled", async () => {
+    obj.movePosition = 4;
+    await obj.moveCard();
+    expect(obj.reorderMessage).toContain('between 1 and 3');
+    obj.movePosition = 2;
+    obj.deckIsShuffled = true;
+    await obj.moveCard();
+    expect(axios.put).not.toHaveBeenCalled();
+  });
+
+  test("reports a stale deck without changing the current position", async () => {
+    vi.mocked(axios.put).mockRejectedValue({ isAxiosError: true, response: { status: 409 } });
+    obj.movePosition = 2;
+    await obj.moveCard();
+    expect(obj.cardsListIndex).toBe(0);
+    expect(obj.reorderMessage).toContain('deck has changed');
   });
 
   test("correctly updates the index by 1 when updateCardIndex(1) is called", () => {

@@ -125,6 +125,42 @@ router.post('/:id/cards/:cardsListIndex', async (req, res) => {
   }
 });
 
+// Move a card in the saved deck order.
+router.put('/:id/cards/order', async (req, res) => {
+  try {
+    const { cardId, position, expectedOrder } = req.body;
+    if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(cardId) ||
+        !Number.isInteger(position) || !Array.isArray(expectedOrder) ||
+        !expectedOrder.every((id) => typeof id === 'string')) {
+      return res.status(400).send('Invalid card order request.');
+    }
+    const deck = await Deck.findById(req.params.id);
+    if (!deck) return res.status(404).send('Deck not found.');
+    const originalCards = deck.cards.map((card) => card.toObject());
+    const currentOrder = originalCards.map((card) => card._id.toString());
+    if (currentOrder.length !== expectedOrder.length ||
+        !currentOrder.every((id, index) => id === expectedOrder[index])) {
+      return res.status(409).send('The deck has changed. Reload it before moving cards.');
+    }
+    const from = currentOrder.indexOf(cardId);
+    if (from < 0 || position < 1 || position > originalCards.length) {
+      return res.status(400).send('Invalid card or destination.');
+    }
+    const reordered = [...originalCards];
+    reordered.splice(position - 1, 0, reordered.splice(from, 1)[0]);
+    const updated = await Deck.findOneAndUpdate(
+      { _id: deck._id, cards: originalCards },
+      { $set: { cards: reordered } },
+      { new: true },
+    );
+    if (!updated) return res.status(409).send('The deck has changed. Reload it before moving cards.');
+    return res.json(updated);
+  } catch (err) {
+    console.log(err);
+    return res.status(500).send('Error saving the card order.');
+  }
+});
+
 // Edit Card Front
 router.put('/:id/cards/front/:cardId/:cardsListIndex', async (req, res) => {
   try {
