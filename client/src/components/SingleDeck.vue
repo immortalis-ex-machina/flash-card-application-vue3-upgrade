@@ -759,7 +759,8 @@ export default {
         this.recordingError = 'Could not play the recording.';
       }
     },
-    returnToLoginPage() {
+    async returnToLoginPage() {
+      await axios.post('/api/users/logout');
       localStorage.removeItem('emittedUser._id');
       localStorage.removeItem('emittedObject._id');
       this.$router.push({ path: `/` });

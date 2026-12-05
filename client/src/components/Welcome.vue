@@ -57,7 +57,12 @@
     <p v-if="deleteAccountButtonPressedTwice">
       Are you REALLY sure that you want to delete your account?
     </p>
-    <button v-if="deleteAccountButtonPressedTwice" v-on:click="deleteAccount">
+    <div v-if="deleteAccountButtonPressedTwice">
+      <label for="deletePassword">Enter your password to confirm:</label>
+      <input id="deletePassword" type="password" autocomplete="current-password" v-model="deletePassword" @keyup.enter="deleteAccount" />
+      <p v-if="deleteAccountError" role="alert">{{ deleteAccountError }}</p>
+    </div>
+    <button v-if="deleteAccountButtonPressedTwice" :disabled="deletingAccount" v-on:click="deleteAccount">
       Yes, DELETE my account.
     </button>
     <br v-if="deleteAccountButtonPressedTwice" /><br
@@ -145,6 +150,9 @@ interface Data {
   darkModeOn: boolean;
   deleteAccountButtonPressed: boolean;
   deleteAccountButtonPressedTwice: boolean;
+  deletePassword: string;
+  deleteAccountError: string;
+  deletingAccount: boolean;
   colorList: string[];
 }
 
@@ -187,6 +195,9 @@ export default {
       darkModeOn: false,
       deleteAccountButtonPressed: false,
       deleteAccountButtonPressedTwice: false,
+      deletePassword: '',
+      deleteAccountError: '',
+      deletingAccount: false,
       colorList: ['#7660D6', '#6EEBE4', '#9DD66D', '#FA8EA1'],
     };
   },
@@ -260,17 +271,33 @@ export default {
       this.deleteAccountButtonPressedTwice = true;
     },
     async deleteAccount() {
-      this.deleteAccountButtonPressedTwice = false;
-      //Delete the User's Decks
-      await axios.delete(url + this.emittedUser._id);
-      //Delete the User
-      await axios.delete(urlForUsers + this.emittedUser._id);
-      //Log Out for the last time
-      this.returnToLoginPage();
+      if (this.deletingAccount) return;
+      if (!this.deletePassword) {
+        this.deleteAccountError = 'Enter your password.';
+        return;
+      }
+      this.deletingAccount = true;
+      this.deleteAccountError = '';
+      try {
+        await axios.delete(urlForUsers + this.emittedUser._id, { data: { password: this.deletePassword } });
+        this.deletePassword = '';
+        localStorage.removeItem('emittedUser._id');
+        localStorage.removeItem('emittedObject._id');
+        this.$router.push({ path: '/' });
+      } catch (error) {
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+        this.deleteAccountError = status === 403 ? 'Incorrect password.' : status === 429
+          ? 'Too many attempts. Please try again later.' : 'Could not delete the account. Please try again.';
+        this.deletePassword = '';
+      } finally {
+        this.deletingAccount = false;
+      }
     },
     async doNotDeleteAccount() {
       this.deleteAccountButtonPressed = false;
       this.deleteAccountButtonPressedTwice = false;
+      this.deletePassword = '';
+      this.deleteAccountError = '';
     },
     goToDeck(deckObj: Deck) {
       //emit deck
@@ -278,8 +305,10 @@ export default {
       //advance route
       this.$router.push({ path: `/welcome/single-deck/${deckObj.deckName}` });
     },
-    returnToLoginPage() {
+    async returnToLoginPage() {
+      await axios.post(urlForUsers + 'logout');
       localStorage.removeItem('emittedUser._id');
+      localStorage.removeItem('emittedObject._id');
       this.$router.push({ path: `/` });
     },
     showSnackBar(snackBarNum: string) {
@@ -327,37 +356,15 @@ export default {
         '#517EA6'
       );
     }
-    if (this.emittedUser._id != undefined) {
-      localStorage.setItem('emittedUser._id', this.emittedUser._id);
-      if (this.emittedUser.userName == undefined) {
-        const responseFromUsers = await axios.get(
-          urlForUsers + this.emittedUser._id
-        );
-        this.$emit('emitUser', responseFromUsers.data);
-      }
-    }
-    if (this.emittedUser._id == undefined) {
-      const userIdFromLocalStorage = localStorage.getItem('emittedUser._id');
-
-      if (userIdFromLocalStorage == undefined) {
-        this.returnToLoginPage();
-        return;
-      }
-      const responseFromUsers = await axios.get(
-        urlForUsers + userIdFromLocalStorage
-      );
-      this.$emit('emitUser', responseFromUsers.data);
-      const response = await axios.get(url + userIdFromLocalStorage);
+    try {
+      const currentUser = await axios.get(urlForUsers + 'me');
+      this.$emit('emitUser', currentUser.data);
+      localStorage.setItem('emittedUser._id', currentUser.data._id);
+      const response = await axios.get(url + currentUser.data._id);
       this.deckObjectList = response.data;
-      if (this.deckObjectList.length == 1) {
-        this.onlyOneDeck = true;
-      }
-      return;
-    }
-    const response = await axios.get(url + this.emittedUser._id);
-    this.deckObjectList = response.data;
-    if (this.deckObjectList.length == 1) {
-      this.onlyOneDeck = true;
+      this.onlyOneDeck = this.deckObjectList.length === 1;
+    } catch (error) {
+      console.error('Could not load your decks:', error);
     }
   },
 };

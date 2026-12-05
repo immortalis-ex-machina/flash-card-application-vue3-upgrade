@@ -1,11 +1,16 @@
 import express from 'express';
 import bodyParser from 'body-parser';
-import cors from 'cors';
 import history from 'connect-history-api-fallback';
 import decks from './routes/api/decks';
 import users from './routes/api/users';
+import { requireSameOriginRequest } from './auth';
+import { securityHeaders } from './security';
 
 const app = express();
+const trustedProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
+if (Number.isInteger(trustedProxyHops) && trustedProxyHops > 0) app.set('trust proxy', trustedProxyHops);
+app.disable('x-powered-by');
+app.use(securityHeaders);
 
 const dist_folder = __dirname + (process.env.clientDIST || '/../client_dist/');
 
@@ -14,7 +19,11 @@ app.use(express.static(dist_folder));
 
 // Middleware
 app.use(bodyParser.json());
-app.use(cors());
+app.use('/api', requireSameOriginRequest);
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 
 app.use('/api/decks', decks);
 app.use('/api/users', users);

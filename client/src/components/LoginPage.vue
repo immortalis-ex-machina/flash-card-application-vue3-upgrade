@@ -106,9 +106,10 @@
         Okay
       </button>
     </div>
-    <div class="snackbar" id="snackbar1">Incorrect Password</div>
+    <div class="snackbar" id="snackbar1">Incorrect username or password.</div>
     <div class="snackbar" id="snackbar2">UserName Already Taken</div>
-    <div class="snackbar" id="snackbar3">User Not Found</div>
+    <div class="snackbar" id="snackbar3">Too many attempts. Please try again later.</div>
+    <div class="snackbar" id="snackbar5">Unable to log in. Please try again.</div>
     <div class="snackbar" id="snackbar4">
       Please enter a valid username or password.
     </div>
@@ -151,26 +152,21 @@ export default {
         this.clearLogInInputs();
         return;
       }
+      try {
       const responseFromUsers = await axios.post(url + 'login', {
         userName: this.userNameInput,
         userPassword: this.passwordInput,
       });
       const user = responseFromUsers.data;
 
-      if (responseFromUsers.status == 205) {
-        this.showSnackBar('snackbar1');
-        this.clearLogInInputs();
-        return;
-      }
-      if (responseFromUsers.status == 202) {
-        this.showSnackBar('snackbar3');
-        this.clearLogInInputs();
-        return;
-      }
-
       this.$emit('emitUser', user);
       this.clearLogInInputs();
       this.$router.push({ path: '/welcome/' });
+      } catch (error) {
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+        this.showSnackBar(status === 401 ? 'snackbar1' : status === 429 ? 'snackbar3' : 'snackbar5');
+        this.passwordInput = '';
+      }
     },
     async signUp() {
       if (this.userNameInputNew == '' || this.passwordInputNew == '') {
@@ -178,6 +174,7 @@ export default {
         this.clearSignUpInputs();
         return;
       }
+      try {
       const response = await axios.post(url, {
         userName: this.userNameInputNew,
         userPassword: this.passwordInputNew,
@@ -191,6 +188,11 @@ export default {
       this.clearSignUpInputs();
       this.$emit('emitUser', userObj);
       this.$router.push({ path: '/welcome/' });
+      } catch (error) {
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+        this.showSnackBar(status === 429 ? 'snackbar3' : 'snackbar5');
+        this.passwordInputNew = '';
+      }
     },
     showSnackBar(snackBarNum: string) {
       // Get the snackbar DIV
