@@ -1,6 +1,7 @@
 import express from 'express';
-import mongoose, { Types } from 'mongoose';
+import mongoose from 'mongoose';
 import dotenv from 'dotenv';
+import { requireSession } from '../../auth';
 
 const router = express.Router();
 
@@ -21,19 +22,22 @@ mongoose
   .catch((err) => console.log(err));
 
 const Deck = mongoose.model('Deck', deckSchema, 'decks');
+router.use(requireSession);
 
 // Get Decks
 router.get('/:id', async (req, res) => {
+  if (req.params.id !== res.locals.userId) return res.sendStatus(404);
   res.send(
-    await Deck.find({ userId: new mongoose.Types.ObjectId(req.params.id) }),
+    await Deck.find({ userId: res.locals.userId }),
   );
 });
 
 // Get Deck after page reload
 router.get('/deck/:id', async (req, res) => {
-  res.send(
-    await Deck.findOne({ _id: new mongoose.Types.ObjectId(req.params.id) }),
-  );
+  if (!mongoose.isValidObjectId(req.params.id)) return res.sendStatus(404);
+  const deck = await Deck.findOne({ _id: req.params.id, userId: res.locals.userId });
+  if (!deck) return res.sendStatus(404);
+  return res.send(deck);
 });
 
 // Add Deck
@@ -41,7 +45,7 @@ router.post('/', async (req, res) => {
   try {
     const deck = new Deck();
     deck.deckName = req.body.deckName;
-    deck.userId = req.body.userId;
+    deck.userId = res.locals.userId;
     deck.cards = [];
     await deck.save();
     res.status(201).json(deck);
@@ -54,18 +58,21 @@ router.post('/', async (req, res) => {
 // Delete Deck
 router.delete('/:id/deckName', async (req, res) => {
   try {
-    await Deck.findByIdAndDelete(req.params.id);
+    const deck = await Deck.findOneAndDelete({ _id: req.params.id, userId: res.locals.userId });
+    if (!deck) return res.sendStatus(404);
     res.status(200).send();
   } catch (err) {
     console.log(err);
+    res.sendStatus(500);
   }
 });
 
 // Delete Decks
 router.delete('/:id', async (req, res) => {
   try {
+    if (req.params.id !== res.locals.userId) return res.sendStatus(404);
     const decks = await Deck.find({
-      userId: new Types.ObjectId(req.params.id),
+      userId: res.locals.userId,
     });
     for (let i = 0; i < decks.length; i++) {
       await decks[i].deleteOne();
@@ -73,13 +80,15 @@ router.delete('/:id', async (req, res) => {
     res.status(200).send();
   } catch (err) {
     console.log(err);
+    res.sendStatus(500);
   }
 });
 
 // Edit Deck
 router.put('/:id/deckName', async (req, res) => {
   try {
-    const deck = await Deck.findById(req.params.id);
+    const deck = await Deck.findOne({ _id: req.params.id, userId: res.locals.userId });
+    if (!deck) return res.sendStatus(404);
     deck.deckName = req.body.deckName;
     await deck.save();
     res.status(201).json(deck);
@@ -91,7 +100,9 @@ router.put('/:id/deckName', async (req, res) => {
 
 // Add Card
 router.post('/:id/cards/:cardsListIndex', async (req, res) => {
-  const deck = await Deck.findById(req.params.id);
+  try {
+  const deck = await Deck.findOne({ _id: req.params.id, userId: res.locals.userId });
+  if (!deck) return res.sendStatus(404);
   // if there are no cards or only one card, add the new card to the end
   if (deck.cards.length === 0 || deck.cards.length === 1) {
     deck.cards.push({
@@ -116,7 +127,6 @@ router.post('/:id/cards/:cardsListIndex', async (req, res) => {
       cardBack: req.body.cardBack,
     });
   }
-  try {
     await deck.save();
     res.status(201).json(deck);
   } catch (err) {
@@ -125,10 +135,47 @@ router.post('/:id/cards/:cardsListIndex', async (req, res) => {
   }
 });
 
+// Move a card in the saved deck order.
+router.put('/:id/cards/order', async (req, res) => {
+  try {
+    const { cardId, position, expectedOrder } = req.body;
+    if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(cardId) ||
+        !Number.isInteger(position) || !Array.isArray(expectedOrder) ||
+        !expectedOrder.every((id) => typeof id === 'string')) {
+      return res.status(400).send('Invalid card order request.');
+    }
+    const deck = await Deck.findOne({ _id: req.params.id, userId: res.locals.userId });
+    if (!deck) return res.status(404).send('Deck not found.');
+    const originalCards = deck.cards.map((card) => card.toObject());
+    const currentOrder = originalCards.map((card) => card._id.toString());
+    if (currentOrder.length !== expectedOrder.length ||
+        !currentOrder.every((id, index) => id === expectedOrder[index])) {
+      return res.status(409).send('The deck has changed. Reload it before moving cards.');
+    }
+    const from = currentOrder.indexOf(cardId);
+    if (from < 0 || position < 1 || position > originalCards.length) {
+      return res.status(400).send('Invalid card or destination.');
+    }
+    const reordered = [...originalCards];
+    reordered.splice(position - 1, 0, reordered.splice(from, 1)[0]);
+    const updated = await Deck.findOneAndUpdate(
+      { _id: deck._id, userId: res.locals.userId, cards: originalCards },
+      { $set: { cards: reordered } },
+      { new: true },
+    );
+    if (!updated) return res.status(409).send('The deck has changed. Reload it before moving cards.');
+    return res.json(updated);
+  } catch (err) {
+    console.log(err);
+    return res.status(500).send('Error saving the card order.');
+  }
+});
+
 // Edit Card Front
 router.put('/:id/cards/front/:cardId/:cardsListIndex', async (req, res) => {
   try {
-    const deck = await Deck.findById(req.params.id);
+    const deck = await Deck.findOne({ _id: req.params.id, userId: res.locals.userId });
+    if (!deck) return res.sendStatus(404);
     deck.cards[req.params.cardsListIndex] = {
       _id: req.params.cardId,
       cardFront: req.body.cardFront,
@@ -145,7 +192,8 @@ router.put('/:id/cards/front/:cardId/:cardsListIndex', async (req, res) => {
 // Edit Card Back
 router.put('/:id/cards/back/:cardId/:cardsListIndex', async (req, res) => {
   try {
-    const deck = await Deck.findById(req.params.id);
+    const deck = await Deck.findOne({ _id: req.params.id, userId: res.locals.userId });
+    if (!deck) return res.sendStatus(404);
     deck.cards[req.params.cardsListIndex] = {
       _id: req.params.cardId,
       cardFront: req.body.cardFront,
@@ -162,7 +210,8 @@ router.put('/:id/cards/back/:cardId/:cardsListIndex', async (req, res) => {
 // Delete Card
 router.delete('/:id/cards/:cardId', async (req, res) => {
   try {
-    const deck = await Deck.findById(req.params.id);
+    const deck = await Deck.findOne({ _id: req.params.id, userId: res.locals.userId });
+    if (!deck) return res.sendStatus(404);
 
     // Find the index of the card with the specified ID (if unsuccessful, findIndex returns -1)
     const cardIndex = deck.cards.findIndex(

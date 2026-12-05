@@ -35,6 +35,16 @@ clientDIST = "/../../client/dist/"
 
 Set up MongoDB and the server `.env` as described above, then start the server with `npm run dev` in the `server` directory and Vite with `npm run dev` in the `client` directory. Open the URL printed by Vite (normally `http://localhost:5173`). Vite forwards `/api` requests to the Express server on port 5000. If the Vite configuration changes, restart Vite.
 
+Authentication uses server-managed sessions stored in MongoDB and an HTTP-only cookie. In production the cookie requires HTTPS. Existing users will need to sign in again after sessions are introduced.
+
+Login, signup, and account-deletion attempts are limited per account and per IP address in MongoDB (10 per account and 100 per IP within a 15-minute window). Configure HTTPS at the hosting provider, redirect HTTP to HTTPS, and use a protected MongoDB connection with TLS where appropriate. If running behind a trusted reverse proxy, set `TRUST_PROXY_HOPS` to the exact number of trusted proxy hops; leave it unset for direct connections. An incorrect value can make IP-based limits ineffective or group users under the same IP.
+
+### Server security tests
+
+Run `npm test` in the `server` directory to check session handling and account and deck access controls. These tests mock database operations and do not replace testing against a running MongoDB instance.
+
+For an integration check, run the server and client against a disposable local MongoDB database and run the `account-security.cy.ts` Cypress spec. It creates temporary accounts and attempts to delete them afterwards; use a disposable database in case a failed test interrupts cleanup.
+
 ## Vitest Testing (Unit Tests)
 
 There is a Vitest unit testing suite in the client folder. **cd** into the client folder and run `npm run test` to run the Vitest tests.
@@ -83,6 +93,10 @@ There is also a Cypress testing suite in the client folder. **cd** into the clie
 - :white_check_mark: I migrated the project from Vue 2 to Vue 3
 - :white_check_mark: I upgraded from Node 16 to Node 20
 - :white_check_mark: I upgraded from the Jest unit testing framework to the Vitest unit testing framework
+- :white_check_mark: Upgrade client and server dependencies and update the password hashing implementation to Argon2id
+- :white_check_mark: Add human pronunciation recordings from Wikimedia Commons when an exact recording is available, with source and licence information
+- :white_check_mark: Simplify language and voice selection with searchable language names in English and saved preferences
+- :white_check_mark: Add local development support with Vite and proxy API requests to the Express server
 
 ## Future Work
 
