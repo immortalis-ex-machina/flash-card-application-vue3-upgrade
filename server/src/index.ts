@@ -14,7 +14,11 @@ app.use(securityHeaders);
 
 const dist_folder = __dirname + (process.env.clientDIST || '/../client_dist/');
 
-app.use(history());
+const historyFallback = history();
+app.use((req, res, next) => {
+  if (req.path === '/api' || req.path.startsWith('/api/')) return next();
+  return historyFallback(req, res, next);
+});
 app.use(express.static(dist_folder));
 
 // Middleware

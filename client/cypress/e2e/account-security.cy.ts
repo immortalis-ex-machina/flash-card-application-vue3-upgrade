@@ -4,12 +4,12 @@ describe('account security', () => {
   const headers = { 'X-Requested-With': 'XMLHttpRequest' };
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const password = `test-${suffix}`;
-  const accounts: Array<{ id: string; cookie: string }> = [];
+  const accounts: Array<{ id: string; userName: string }> = [];
 
   afterEach(() => {
     for (const account of accounts) {
-      cy.setCookie('flashcard_session', account.cookie);
-      cy.request({ method: 'DELETE', url: `${base}/users/${account.id}`, headers, body: { password }, failOnStatusCode: false });
+      cy.request({ method: 'POST', url: `${base}/users/login`, headers, body: { userName: account.userName, userPassword: password } });
+      cy.request({ method: 'DELETE', url: `${base}/users/${account.id}`, headers, body: { password } });
     }
     cy.clearCookies();
   });
@@ -21,11 +21,11 @@ describe('account security', () => {
 
     cy.request({ method: 'POST', url: `${base}/users`, headers, body: { userName: `security-a-${suffix}`, userPassword: password } }).then((user) => {
       expect(user.body).not.to.have.property('userPassword');
-      cy.getCookie('flashcard_session').then((cookie) => accounts.push({ id: user.body._id, cookie: cookie!.value }));
+      accounts.push({ id: user.body._id, userName: `security-a-${suffix}` });
       cy.request({ method: 'POST', url: `${base}/decks`, headers, body: { deckName: 'Security test deck' } }).then((deck) => {
         cy.clearCookies();
         cy.request({ method: 'POST', url: `${base}/users`, headers, body: { userName: `security-b-${suffix}`, userPassword: password } }).then((other) => {
-          cy.getCookie('flashcard_session').then((cookie) => accounts.push({ id: other.body._id, cookie: cookie!.value }));
+          accounts.push({ id: other.body._id, userName: `security-b-${suffix}` });
           cy.request({ url: `${base}/decks/deck/${deck.body._id}`, failOnStatusCode: false }).its('status').should('eq', 404);
           cy.request({ method: 'DELETE', url: `${base}/decks/${deck.body._id}/deckName`, headers, failOnStatusCode: false }).its('status').should('eq', 404);
           cy.request({ method: 'DELETE', url: `${base}/users/${other.body._id}`, headers, body: { password: 'wrong' }, failOnStatusCode: false }).its('status').should('eq', 403);
