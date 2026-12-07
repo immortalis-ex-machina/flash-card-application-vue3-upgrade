@@ -2,18 +2,7 @@
   <div id="welcome_css">
     <div id="welcomeUser">
       <div id="websiteIcon">
-        <img
-          id="logoImage"
-          v-if="!darkModeOn"
-          src="../assets/flashcardLogoSmall.png"
-          alt="LOGO"
-        />
-        <img
-          id="logoImage"
-          v-if="darkModeOn"
-          src="../assets/flashcardLogoSmallBlue.png"
-          alt="LOGO"
-        />
+        <AppLogo />
       </div>
       <div id="welcomeWords">
         <h1 id="welcomeName">
@@ -33,11 +22,10 @@
         />
       </div>
     </div>
-    <div id="hamburgerDropdown" v-if="hamburgerClicked">
-      <button v-on:click="returnToLoginPage()">Log Out</button> <br />
-      <button v-on:click="deleteAccountPressed()">Delete Account</button> <br />
-      <button v-if="!darkModeOn" v-on:click="enableDarkMode">DarkMode</button>
-      <button v-if="darkModeOn" v-on:click="disableDarkMode">LightMode</button>
+    <div id="hamburgerDropdown" class="scheme-menu" v-if="hamburgerClicked">
+      <button v-on:click="returnToLoginPage()">Log Out</button>
+      <button v-on:click="deleteAccountPressed()">Delete Account</button>
+      <ThemeSelector v-model="selectedTheme" />
     </div>
     <p v-if="deleteAccountButtonPressed">
       Are you sure that you want to delete your account?
@@ -108,7 +96,7 @@
         <img src="../assets/notebookRingLeft.png" alt="" />
         <div
           data-testid="notebook-button"
-          :style="{ backgroundColor: colorList[index % colorList.length] }"
+          :style="{ backgroundColor: `color-mix(in srgb, ${coverColors[index % coverColors.length]} 80%, var(--primary-color))` }"
           id="notebookColorSection"
           v-on:click="goToDeck(deck)"
         >
@@ -128,6 +116,9 @@
 
 <script lang="ts">
 import axios from 'axios';
+import ThemeSelector from './ThemeSelector.vue';
+import AppLogo from './AppLogo.vue';
+import { applyTheme, savedTheme } from '../themes';
 const url = '/api/decks/';
 const urlForUsers = '/api/users/';
 
@@ -143,22 +134,22 @@ interface Deck {
 }
 
 interface Data {
+  coverColors: string[];
   deckInput: string;
   deckObjectList: Deck[];
   onlyOneDeck: boolean;
   hamburgerClicked: boolean;
-  darkModeOn: boolean;
+  selectedTheme: string;
   deleteAccountButtonPressed: boolean;
   deleteAccountButtonPressedTwice: boolean;
   deletePassword: string;
   deleteAccountError: string;
   deletingAccount: boolean;
-  colorList: string[];
 }
 
 export default {
   name: 'Welcome',
-  components: {},
+  components: { ThemeSelector, AppLogo },
   props: {
     emittedUser: {
       type: Object,
@@ -188,17 +179,17 @@ export default {
   },
   data(): Data {
     return {
+      coverColors: ['#c05b68', '#527cb2', '#668e59', '#b37f3d', '#9270ab', '#3c9393', '#d0784f', '#b45b92', '#859a48', '#6975ac', '#b87e59', '#558b77'],
       deckInput: '',
       deckObjectList: [],
       onlyOneDeck: false,
       hamburgerClicked: false,
-      darkModeOn: false,
+      selectedTheme: savedTheme(),
       deleteAccountButtonPressed: false,
       deleteAccountButtonPressedTwice: false,
       deletePassword: '',
       deleteAccountError: '',
       deletingAccount: false,
-      colorList: ['#7660D6', '#6EEBE4', '#9DD66D', '#FA8EA1'],
     };
   },
   methods: {
@@ -229,38 +220,11 @@ export default {
         this.hamburgerClicked = false;
       }
     },
-    pageWasClicked() {
+    pageWasClicked(event: MouseEvent) {
+      if (document.getElementById('hamburgerDropdown')?.contains(event.target as Node)) return;
       if (this.hamburgerClicked) {
         this.hamburgerClicked = false;
       }
-    },
-    disableDarkMode() {
-      this.darkModeOn = false;
-      localStorage.setItem('darkModeOn', String(this.darkModeOn));
-      document.documentElement.style.setProperty('--primary-color', '#8C1A62');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#81175a'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#EEE1D6');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#ddd1c7'
-      );
-    },
-    enableDarkMode() {
-      this.darkModeOn = true;
-      localStorage.setItem('darkModeOn', String(this.darkModeOn));
-      document.documentElement.style.setProperty('--primary-color', '#325573');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#2d4c68'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#B6D6F2');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#517EA6'
-      );
     },
     deleteAccountPressed() {
       this.deleteAccountButtonPressed = true;
@@ -327,35 +291,7 @@ export default {
     },
   },
   async created() {
-    const localDarkMode = localStorage.getItem('darkModeOn');
-    if (localDarkMode === 'true') {
-      this.darkModeOn = true;
-    } else if (localDarkMode === 'false') {
-      this.darkModeOn = false;
-    }
-    if (this.darkModeOn == undefined || this.darkModeOn == false) {
-      document.documentElement.style.setProperty('--primary-color', '#8C1A62');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#81175a'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#EEE1D6');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#ddd1c7'
-      );
-    } else if (this.darkModeOn == true) {
-      document.documentElement.style.setProperty('--primary-color', '#325573');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#2d4c68'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#B6D6F2');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#517EA6'
-      );
-    }
+    applyTheme(this.selectedTheme);
     try {
       const currentUser = await axios.get(urlForUsers + 'me');
       this.$emit('emitUser', currentUser.data);
@@ -400,9 +336,7 @@ export default {
   overflow-wrap: anywhere;
 }
 
-#logoImage {
-  padding: 0.5em;
-}
+#websiteIcon { padding: 0.5em; }
 
 #welcomeWords {
   display: flex;
@@ -417,18 +351,17 @@ export default {
 #hamburgerDropdown {
   position: absolute;
   top: 4em;
-  right: 0em;
-  background-color: var(--quaternary-color);
+  right: 1em;
   box-shadow: 0 4px 8px 0 rgb(0 0 0 / 20%), 0 6px 20px 0 rgb(0 0 0 / 19%);
 }
 
 #notebookColorSection {
   display: inline-flex;
   color: black;
-  background-color: #2ad592;
+  background-color: var(--button-color);
   width: 10em;
-  border-bottom: solid floralwhite;
-  border-right: solid floralwhite;
+  border-bottom: solid var(--quaternary-color);
+  border-right: solid var(--quaternary-color);
   box-shadow: 0 4px 8px 0 rgb(0 0 0 / 20%), 0 6px 20px 0 rgb(0 0 0 / 19%);
 }
 

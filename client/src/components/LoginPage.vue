@@ -1,16 +1,23 @@
 <template>
   <div id="loginPage_css">
     <h1 data-testid="login-h1">Welcome to the Flash Card App!</h1>
-    <div id="logoANDkeys">
-      <img
-        id="KEYleft"
-        src="../assets/flashcardKeySmallLeft.png"
-        alt="KEYleft"
-      />
-      <img id="logoImage" src="../assets/flashcardLogoSmall.png" alt="LOGO" />
-      <img id="KEYright" src="../assets/flashcardKeySmall.png" alt="KEYright" />
-    </div>
-    <img src="../assets/flash_cards.png" alt="Flash Cards" />
+    <div id="logoANDkeys"><AppLogo /></div>
+    <svg class="study-illustration" viewBox="0 0 320 168" role="img" aria-label="A stack of flash cards">
+      <ellipse cx="160" cy="142" rx="126" ry="13" fill="var(--primary-color)" opacity=".09" />
+      <g transform="rotate(-12 111 78)">
+        <rect x="44" y="26" width="136" height="96" rx="11" fill="var(--quaternary-color)" stroke="var(--primary-color)" stroke-width="2" />
+        <path d="M62 55h70M62 68h86M62 81h58" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" opacity=".35" />
+      </g>
+      <g transform="rotate(10 208 82)">
+        <rect x="139" y="31" width="136" height="96" rx="11" fill="var(--quaternary-color)" stroke="var(--primary-color)" stroke-width="2" />
+        <circle cx="230" cy="63" r="13" fill="var(--button-color)" opacity=".85" />
+        <path d="M157 87h80M157 99h56" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" opacity=".35" />
+      </g>
+      <rect x="88" y="33" width="144" height="100" rx="11" fill="var(--tertiary-color)" stroke="var(--primary-color)" stroke-width="2.5" />
+      <rect x="102" y="48" width="30" height="30" rx="8" fill="var(--button-color)" />
+      <path d="M119 52l-8 11h6l-2 10 9-13h-6l2-8z" fill="#fff" />
+      <path d="M143 55h68M143 67h51M103 94h103M103 106h74" stroke="var(--primary-color)" stroke-width="4" stroke-linecap="round" opacity=".7" />
+    </svg>
     <br />
 
     <div id="overarchingLoginDiv">
@@ -120,11 +127,12 @@
 
 <script lang="ts">
 import axios from 'axios';
+import AppLogo from './AppLogo.vue';
 const url = '/api/users/';
 
 export default {
   name: 'LoginPage',
-  components: {},
+  components: { AppLogo },
   props: {},
   data() {
     return {
@@ -223,8 +231,8 @@ export default {
 <!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
 #loginPage_css {
-  background-color: #eee1d6;
-  color: #8c1a62;
+  background-color: var(--tertiary-color);
+  color: var(--primary-color);
   position: absolute;
   top: 0;
   left: 0;
@@ -236,8 +244,8 @@ export default {
 }
 
 #notificationPopup {
-  border: solid black;
-  background-color: white;
+  border: solid var(--primary-color);
+  background-color: var(--tertiary-color);
   display: inline-flex;
   width: 80%;
   max-width: 30em;
@@ -245,18 +253,12 @@ export default {
   border-radius: 8px;
 }
 
-#logoImage {
-  padding-left: 0.5em;
-  padding-right: 0.5em;
-}
+#logoANDkeys { display: flex; justify-content: center; margin: 1rem 0; }
 
-#KEYleft {
-  padding-bottom: 1.5em;
-}
-
-#KEYright {
-  padding-bottom: 1.5em;
-}
+.study-illustration { display: block; width: min(320px, 80vw); height: auto; margin: 0 auto; }
+#notificationButton { background: var(--button-color); color: #fff; cursor: pointer; }
+#notificationButton:hover { background: var(--button-hover-color); }
+#notificationButton:focus-visible { outline: 3px solid var(--primary-color); outline-offset: 2px; }
 
 #overarchingLoginDiv {
   width: 80%;
@@ -265,39 +267,39 @@ export default {
 }
 
 #loginSignupDiv1 {
-  border-bottom: solid black;
-  border-left: solid black;
-  border-right: solid black;
+  border-bottom: solid var(--primary-color);
+  border-left: solid var(--primary-color);
+  border-right: solid var(--primary-color);
   margin: auto;
-  background-color: #8c1a62;
-  color: black;
+  background-color: var(--primary-color);
+  color: var(--tertiary-color);
   border-radius: 0px 15px 15px 15px;
   padding: 0.7em 0em 0.7em 0em;
   margin-bottom: 0.5em;
 }
 
 #loginSignupDiv2 {
-  border-bottom: solid black;
-  border-left: solid black;
-  border-right: solid black;
+  border-bottom: solid var(--primary-color);
+  border-left: solid var(--primary-color);
+  border-right: solid var(--primary-color);
   margin: auto;
-  background-color: #5c1141;
-  color: #eee1d6;
+  background-color: var(--secondary-color);
+  color: var(--tertiary-color);
   border-radius: 0px 15px 15px 15px;
   padding: 0.7em 0em 0.7em 0em;
   margin-bottom: 0.5em;
 }
 
 .loginSignupText {
-  color: #14075e;
-  background-color: #bfbfc5;
+  color: var(--primary-color);
+  background-color: var(--quaternary-color);
   width: 30%;
   margin: 0%;
 }
 
 .loginSignupButton_css {
-  color: #14075e;
-  background-color: #bfbfc5;
+  color: var(--primary-color);
+  background-color: var(--quaternary-color);
   border-radius: 0%;
   margin: 0%;
   width: 30%;
@@ -309,45 +311,45 @@ export default {
 }
 
 #logInButton {
-  border-bottom: solid black;
+  border-bottom: solid var(--primary-color);
   border-radius: 15px 0px 0px 0px;
-  background-color: #8c1a62;
-  color: #eee1d6;
+  background-color: var(--primary-color);
+  color: var(--tertiary-color);
   padding: 0.3em;
 }
 
 #loginParagraph {
-  background-color: #8c1a62;
-  border-top: solid black;
-  border-right: solid black;
-  border-left: solid black;
+  background-color: var(--primary-color);
+  border-top: solid var(--primary-color);
+  border-right: solid var(--primary-color);
+  border-left: solid var(--primary-color);
   box-shadow: 0px;
   border-radius: 15px 0px 0px 0px;
-  color: #eee1d6;
+  color: var(--tertiary-color);
   padding: 0.3em;
 }
 
 #signUpButton {
-  border-bottom: solid black;
+  border-bottom: solid var(--primary-color);
   border-radius: 0px 15px 0px 0px;
-  background-color: #5c1141;
-  color: #eee1d6;
+  background-color: var(--secondary-color);
+  color: var(--tertiary-color);
   padding: 0.3em;
 }
 
 #signupParagraph {
-  background-color: #5c1141;
-  border-top: solid black;
-  border-right: solid black;
-  border-left: solid black;
+  background-color: var(--secondary-color);
+  border-top: solid var(--primary-color);
+  border-right: solid var(--primary-color);
+  border-left: solid var(--primary-color);
   box-shadow: 0px;
   border-radius: 0px 15px 0px 0px;
-  color: #eee1d6;
+  color: var(--tertiary-color);
   padding: 0.3em;
 }
 
 .submitButton_css {
-  color: #14075e;
-  background-color: #2ad592;
+  color: white;
+  background-color: var(--button-color);
 }
 </style>

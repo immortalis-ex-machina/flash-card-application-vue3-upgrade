@@ -5,18 +5,7 @@
     <fieldset v-else class="deckContent" :disabled="reordering" :class="{ savingOrder: reordering }">
     <div id="welcomeUser">
       <div id="websiteIcon">
-        <img
-          id="logoImage"
-          v-if="!darkModeOn"
-          src="../assets/flashcardLogoSmall.png"
-          alt="LOGO"
-        />
-        <img
-          id="logoImage"
-          v-if="darkModeOn"
-          src="../assets/flashcardLogoSmallBlue.png"
-          alt="LOGO"
-        />
+        <AppLogo />
       </div>
       <div id="welcomeWords">
         <h1 id="deckNameWelcome" v-if="!editDeckNameSelected">
@@ -45,12 +34,10 @@
         />
       </div>
     </div>
-    <div id="hamburgerDropdown" v-if="hamburgerClicked">
-      <button v-on:click="returnToLoginPage()">Log Out</button> <br />
-      <button v-on:click="goBackToDecks">To Decks</button> <br />
-      <button v-if="!darkModeOn" v-on:click="enableDarkMode">DarkMode</button>
-      <button v-if="darkModeOn" v-on:click="disableDarkMode">LightMode</button>
-      <br />
+    <div id="hamburgerDropdown" class="scheme-menu" v-if="hamburgerClicked">
+      <button v-on:click="returnToLoginPage()">Log Out</button>
+      <button v-on:click="goBackToDecks">To Decks</button>
+      <ThemeSelector v-model="selectedTheme" />
       <button v-if="!backModeOn" v-on:click="enableBackMode">ShowBacks</button>
       <button v-if="backModeOn" v-on:click="disableBackMode">ShowFronts</button>
     </div>
@@ -265,13 +252,7 @@
         </p>
         <p v-if="recordingError" class="recordingCredit" role="status">{{ recordingError }}</p>
         <div id="arrowsDiv">
-          <img
-            id="cardNavigationButton1"
-            v-on:click="updateCardIndex(-1)"
-            class="arrowImages"
-            src="../assets/leftArrow.png"
-            alt="left arrow"
-          />
+          <button id="cardNavigationButton1" type="button" class="arrowNavigation" aria-label="Previous card" @click="updateCardIndex(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4 6.5 12l8 8M7 12h11" /></svg></button>
 
           <button
             class="cardButton"
@@ -317,13 +298,7 @@
             Submit Edit
           </button>
 
-          <img
-            id="cardNavigationButton2"
-            v-on:click="updateCardIndex(1)"
-            class="arrowImages"
-            src="../assets/rightArrow.png"
-            alt="right arrow"
-          />
+          <button id="cardNavigationButton2" type="button" class="arrowNavigation" aria-label="Next card" @click="updateCardIndex(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 4 8 8-8 8M17 12H6" /></svg></button>
         </div>
       </div>
     </div>
@@ -407,6 +382,9 @@
 
 <script lang="ts">
 import axios from 'axios';
+import ThemeSelector from './ThemeSelector.vue';
+import AppLogo from './AppLogo.vue';
+import { applyTheme, savedTheme } from '../themes';
 import ReviewSession from './ReviewSession.vue';
 const url = '/api/decks/';
 type Recording = { url: string; page: string; license: string; licenseUrl: string; author: string };
@@ -485,7 +463,7 @@ interface Data {
   deckSearchInput: string;
   deckIsShuffled: boolean;
   hamburgerClicked: boolean;
-  darkModeOn: boolean;
+  selectedTheme: string;
   backModeOn: boolean;
   isListeningForSpeech: boolean;
   speechInputResult: string;
@@ -521,7 +499,7 @@ if (typeof navigator !== 'undefined') {
 }
 
 export default {
-  components: { ReviewSession },
+  components: { ReviewSession, ThemeSelector, AppLogo },
   props: {
     emittedObject: {
       type: Object,
@@ -589,7 +567,7 @@ export default {
       deckSearchInput: '',
       deckIsShuffled: false,
       hamburgerClicked: false,
-      darkModeOn: false,
+      selectedTheme: savedTheme(),
       backModeOn: false,
       isListeningForSpeech: false,
       speechInputResult: '',
@@ -778,38 +756,11 @@ export default {
         this.hamburgerClicked = false;
       }
     },
-    pageWasClicked() {
+    pageWasClicked(event: MouseEvent) {
+      if (document.getElementById('hamburgerDropdown')?.contains(event.target as Node)) return;
       if (this.hamburgerClicked) {
         this.hamburgerClicked = false;
       }
-    },
-    disableDarkMode() {
-      this.darkModeOn = false;
-      localStorage.setItem('darkModeOn', String(this.darkModeOn));
-      document.documentElement.style.setProperty('--primary-color', '#8C1A62');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#81175a'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#EEE1D6');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#ddd1c7'
-      );
-    },
-    enableDarkMode() {
-      this.darkModeOn = true;
-      localStorage.setItem('darkModeOn', String(this.darkModeOn));
-      document.documentElement.style.setProperty('--primary-color', '#325573');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#2d4c68'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#B6D6F2');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#517EA6'
-      );
     },
     disableBackMode() {
       this.backModeOn = false;
@@ -1518,36 +1469,7 @@ export default {
     },
   },
   async created() {
-    const localDarkMode = localStorage.getItem('darkModeOn');
-    if (localDarkMode === 'true') {
-      this.darkModeOn = true;
-    } else if (localDarkMode === 'false') {
-      this.darkModeOn = false;
-    }
-    if (this.darkModeOn == undefined || this.darkModeOn == false) {
-      document.documentElement.style.setProperty('--primary-color', '#8C1A62');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#81175a'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#EEE1D6');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#ddd1c7'
-      );
-    } else if (this.darkModeOn == true) {
-      document.documentElement.style.setProperty('--primary-color', '#325573');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#2d4c68'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#B6D6F2');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#517EA6'
-      );
-    }
-
+    applyTheme(this.selectedTheme);
     try { this.recordingLanguage = localStorage.getItem('flashcardLanguage') ?? ''; } catch { /* Storage is optional. */ }
     this.populateVoiceList();
     try {
@@ -1599,10 +1521,10 @@ export default {
   box-sizing: border-box;
   width: min(24rem, calc(100% - 2rem));
   padding: 1.5rem;
-  border: 1px solid #8c1a62;
+  border: 1px solid var(--primary-color);
   border-radius: 0.75rem;
-  background: #fff;
-  color: #3c2433;
+  background: var(--tertiary-color);
+  color: var(--primary-color);
   box-shadow: 0 8px 30px rgb(0 0 0 / 30%);
   text-align: left;
 }
@@ -1612,7 +1534,7 @@ export default {
 .moveDialog input { box-sizing: border-box; width: 100%; padding: 0.5rem; font: inherit; }
 .moveDialogActions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
 .moveDialog button { padding: 0.45rem 0.8rem; font: inherit; cursor: pointer; }
-.moveError { color: #8b2e17; }
+.moveError { color: var(--primary-color); font-weight: 700; }
 .reorderNotification {
   position: fixed;
   z-index: 10;
@@ -1626,17 +1548,17 @@ export default {
   align-items: center;
   gap: 0.75rem;
   padding: 0.8rem 1rem;
-  border: 1px solid #8b5c18;
+  border: 1px solid var(--primary-color);
   border-radius: 0.65rem;
-  background: #fff7e8;
-  color: #4d3109;
+  background: var(--tertiary-color);
+  color: var(--primary-color);
   box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
   text-align: left;
 }
 .reorderNotification.success {
-  border-color: #21734b;
-  background: #eaf8ef;
-  color: #174c32;
+  border-color: var(--button-color);
+  background: var(--tertiary-color);
+  color: var(--primary-color);
 }
 .notificationIcon {
   flex: none;
@@ -1696,8 +1618,8 @@ export default {
   padding: 0.5rem 0.65rem;
   border: 1px solid transparent;
   border-radius: 0.5rem;
-  background: #fff;
-  color: #242424;
+  background: var(--tertiary-color);
+  color: var(--primary-color);
   font: inherit;
   font-size: 0.95rem;
 }
@@ -1752,10 +1674,7 @@ export default {
   justify-content: space-between;
 }
 
-#logoImage {
-  padding-left: 0.5em;
-  padding-top: 0.5em;
-}
+#websiteIcon { padding: 0.5em; }
 
 #welcomeWords {
   display: flex;
@@ -1775,8 +1694,7 @@ export default {
 #hamburgerDropdown {
   position: absolute;
   top: 4em;
-  right: 0em;
-  background-color: var(--quaternary-color);
+  right: 1em;
   box-shadow: 0 4px 8px 0 rgb(0 0 0 / 20%), 0 6px 20px 0 rgb(0 0 0 / 19%);
 }
 
@@ -1804,7 +1722,7 @@ export default {
 
 .cardPromptClass1 {
   font-size: x-large;
-  color: white;
+  color: var(--tertiary-color);
   display: inline;
 }
 
@@ -1850,10 +1768,34 @@ export default {
   height: 2em;
 }
 
-.arrowImages {
-  border-radius: 8em;
-  max-width: 3em;
+#singleDeck_css .arrowNavigation {
+  display: grid;
+  place-items: center;
+  flex: 0 0 3em;
+  width: 3em;
+  height: 3em;
+  margin: 0;
+  padding: 0.55em;
+  border: 2px solid var(--tertiary-color);
+  border-radius: 50%;
+  background: var(--tertiary-color);
+  color: var(--primary-color);
 }
+#singleDeck_css .arrowNavigation:hover {
+  background: var(--tertiary-color);
+  border-color: var(--tertiary-color);
+  box-shadow: 0 0 0 3px var(--button-color);
+}
+.arrowNavigation svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#singleDeck_css .arrowNavigation:focus-visible { outline-color: var(--tertiary-color); }
 
 #arrowsDiv {
   display: flex;

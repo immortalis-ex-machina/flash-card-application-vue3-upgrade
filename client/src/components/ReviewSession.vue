@@ -119,7 +119,7 @@ function retry() {
 
 <style scoped>
 .review { max-width: 40rem; margin: 2rem auto; padding: 1rem; text-align: center; }
-.review-card { background: #fff; color: #222; border: 1px solid #777; border-radius: 0.5rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
+.review-card { background: var(--tertiary-color); color: var(--primary-color); border: 1px solid var(--primary-color); border-radius: 0.5rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
 .card-text { font-size: 1.25rem; white-space: pre-wrap; }
 button { margin: 0.4rem; padding: 0.6rem 1rem; cursor: pointer; }
 </style>

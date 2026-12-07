@@ -64,6 +64,54 @@ button {
   background-color: #2ad592;
 }
 
+/* The library and deck controls follow the selected color scheme. */
+#welcome_css button, #singleDeck_css button {
+  background-color: var(--button-color);
+  color: #fff;
+  cursor: pointer;
+}
+#welcome_css button:hover, #singleDeck_css button:hover {
+  background-color: var(--button-hover-color);
+}
+#welcome_css button:focus-visible, #singleDeck_css button:focus-visible,
+.theme-selector select:focus-visible {
+  outline: 3px solid var(--primary-color);
+  outline-offset: 3px;
+}
+
+.scheme-menu {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(16rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--primary-color);
+  border-radius: 12px;
+  background: var(--tertiary-color);
+  color: var(--primary-color);
+  text-align: left;
+  z-index: 5;
+}
+.scheme-menu > button {
+  width: 100%;
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  text-align: left;
+}
+#welcome_css input, #singleDeck_css input, #loginPage_css input,
+#singleDeck_css select {
+  background-color: var(--tertiary-color);
+  color: var(--primary-color);
+  border: 1px solid var(--primary-color);
+}
+#welcome_css input::placeholder, #singleDeck_css input::placeholder,
+#loginPage_css input::placeholder { color: var(--primary-color); opacity: 0.8; }
+#singleDeck_css .cardButton { border: 1px solid var(--tertiary-color); }
+#welcome_css .snackbar, #singleDeck_css .snackbar {
+  background-color: var(--button-color);
+  color: white;
+}
 /* The snackbar - position it at the bottom and in the middle of the screen */
 .snackbar {
   visibility: hidden; /* Hidden by default. Visible on click */
