@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import { requireSession } from '../../auth';
+import { nextReview, ReviewRating } from '../../reviewSchedule';
 
 const router = express.Router();
 
@@ -46,7 +47,6 @@ router.post('/', async (req, res) => {
     const deck = new Deck();
     deck.deckName = req.body.deckName;
     deck.userId = res.locals.userId;
-    deck.cards = [];
     await deck.save();
     res.status(201).json(deck);
   } catch (err) {
@@ -171,16 +171,45 @@ router.put('/:id/cards/order', async (req, res) => {
   }
 });
 
+// Save a rating without overwriting concurrent changes to other cards.
+router.put('/:id/cards/:cardId/review', async (req, res) => {
+  try {
+    const { rating, expectedRevision } = req.body;
+    if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.cardId) ||
+        !['again', 'hard', 'gotIt'].includes(rating) || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+      return res.status(400).send('Invalid review request.');
+    }
+    const deck = await Deck.findOne({ _id: req.params.id, userId: res.locals.userId });
+    if (!deck) return res.sendStatus(404);
+    const card = deck.cards.id(req.params.cardId);
+    if (!card) return res.sendStatus(404);
+    if ((card.reviewRevision ?? 0) !== expectedRevision) return res.status(409).send('Review has changed.');
+    const schedule = nextReview(rating as ReviewRating, card.reviewIntervalDays ?? 0, new Date());
+    const updated = await Deck.findOneAndUpdate(
+      { _id: deck._id, userId: res.locals.userId, cards: { $elemMatch: {
+        _id: card._id, reviewRevision: expectedRevision === 0 ? { $in: [null, 0] } : expectedRevision,
+      } } },
+      { $set: { 'cards.$.reviewDueAt': schedule.reviewDueAt, 'cards.$.reviewIntervalDays': schedule.reviewIntervalDays,
+        'cards.$.reviewRevision': expectedRevision + 1 } },
+      { new: true },
+    );
+    if (!updated) return res.status(409).send('Review has changed.');
+    return res.json(updated.cards.id(req.params.cardId));
+  } catch (err) {
+    console.log(err);
+    return res.status(500).send('Error saving the review.');
+  }
+});
+
 // Edit Card Front
 router.put('/:id/cards/front/:cardId/:cardsListIndex', async (req, res) => {
   try {
     const deck = await Deck.findOne({ _id: req.params.id, userId: res.locals.userId });
     if (!deck) return res.sendStatus(404);
-    deck.cards[req.params.cardsListIndex] = {
-      _id: req.params.cardId,
-      cardFront: req.body.cardFront,
-      cardBack: req.body.cardBack,
-    };
+    const card = deck.cards.id(req.params.cardId);
+    if (!card) return res.sendStatus(404);
+    card.cardFront = req.body.cardFront;
+    card.cardBack = req.body.cardBack;
     await deck.save();
     res.status(201).json(deck);
   } catch (err) {
@@ -194,11 +223,10 @@ router.put('/:id/cards/back/:cardId/:cardsListIndex', async (req, res) => {
   try {
     const deck = await Deck.findOne({ _id: req.params.id, userId: res.locals.userId });
     if (!deck) return res.sendStatus(404);
-    deck.cards[req.params.cardsListIndex] = {
-      _id: req.params.cardId,
-      cardFront: req.body.cardFront,
-      cardBack: req.body.cardBack,
-    };
+    const card = deck.cards.id(req.params.cardId);
+    if (!card) return res.sendStatus(404);
+    card.cardFront = req.body.cardFront;
+    card.cardBack = req.body.cardBack;
     await deck.save();
     res.status(201).json(deck);
   } catch (err) {

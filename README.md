@@ -58,6 +58,8 @@ There is also a Cypress testing suite in the client folder. **cd** into the clie
 - :white_check_mark: Create Users
 - :white_check_mark: Add CSS
 - :white_check_mark: Add a way to shuffle the cards
+- :white_check_mark: Review cards in a self-rated session, see a summary, and retry cards not remembered
+- :white_check_mark: Allow cards to be reordered
 - :white_check_mark: Add language support for audio output so that the cards can be read to the user in the specified language
 - :white_check_mark: Add a Search Deck Button
 - :white_check_mark: Add an Edit Card Button
@@ -101,10 +103,13 @@ There is also a Cypress testing suite in the client folder. **cd** into the clie
 ## Future Work
 
 - Add voice control of the buttons
-- Allow cards to be reordered
 - Add a backup for the database
 - Allow each notebook to have a user-choosable color to allow for further customization
 - Save each user's preference for dark or light mode in the database and load that preference the next time that they log in.
+
+### Reviewing a deck
+
+Open a non-empty deck and select **Review cards**. New cards and cards whose review time has arrived appear in the session. Reveal each answer, then choose **Didn't remember**, **Remembered with difficulty**, or **Remembered easily**. Each rating is saved immediately. Cards you didn't remember are due again in 10 minutes and can also be retried at the end of the session. A difficult card is due after at least one day; an easily remembered card starts at one day and its interval grows with subsequent successful reviews. A retry updates the card's schedule too. The summary covers the current round, and the ShowFronts/ShowBacks setting determines which side appears first. If nothing is due, the next review time is shown.
 
 ## Videos
 https://github.com/immortalis-ex-machina/flash-card-application-vue3-upgrade/assets/59401762/d25a2c87-f0c1-48b2-9ba8-a83e711802cd

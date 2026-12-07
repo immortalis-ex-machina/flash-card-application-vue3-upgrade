@@ -1,7 +1,8 @@
 <template>
   <div id="singleDeck_css">
     <p v-if="reordering" role="status">Saving card order...</p>
-    <fieldset class="deckContent" :disabled="reordering" :class="{ savingOrder: reordering }">
+    <ReviewSession v-if="reviewActive" :deck-id="emittedObject._id" :back-first="backModeOn" @exit="reviewActive = false" />
+    <fieldset v-else class="deckContent" :disabled="reordering" :class="{ savingOrder: reordering }">
     <div id="welcomeUser">
       <div id="websiteIcon">
         <img
@@ -55,6 +56,7 @@
     </div>
 
     <div>
+      <button v-if="emittedObject.cards?.length && !addCardFront && !addCardBack && !editCardButtonPressed && !deleteCardButtonPressed && !deleteDeckButtonPressed && !editDeckNameSelected" class="decksReturnButton" type="button" @click="reviewActive = true">Review cards</button>
       <button class="deckEditButton" v-on:click="editDeckName">
         Edit Deck
       </button>
@@ -405,6 +407,7 @@
 
 <script lang="ts">
 import axios from 'axios';
+import ReviewSession from './ReviewSession.vue';
 const url = '/api/decks/';
 type Recording = { url: string; page: string; license: string; licenseUrl: string; author: string };
 const recordingCache = new Map<string, Recording[]>();
@@ -457,6 +460,7 @@ interface Option {
 }
 
 interface Data {
+  reviewActive: boolean;
   cardSide: string;
   cardPrompt: string;
   cardFrontInput: string;
@@ -517,6 +521,7 @@ if (typeof navigator !== 'undefined') {
 }
 
 export default {
+  components: { ReviewSession },
   props: {
     emittedObject: {
       type: Object,
@@ -559,6 +564,7 @@ export default {
 
   data(): Data {
     return {
+      reviewActive: false,
       cardSide: 'Front',
       cardPrompt: "Please add a card by clicking the 'Add Card' button below.",
       cardFrontInput: '',
