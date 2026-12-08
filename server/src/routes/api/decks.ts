@@ -44,8 +44,12 @@ router.get('/deck/:id', async (req, res) => {
 // Add Deck
 router.post('/', async (req, res) => {
   try {
+    if (req.body.coverColor !== undefined && (typeof req.body.coverColor !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(req.body.coverColor))) {
+      return res.status(400).send('Invalid cover color.');
+    }
     const deck = new Deck();
     deck.deckName = req.body.deckName;
+    deck.coverColor = req.body.coverColor;
     deck.userId = res.locals.userId;
     await deck.save();
     res.status(201).json(deck);
@@ -108,6 +112,7 @@ router.post('/:id/cards/:cardsListIndex', async (req, res) => {
     deck.cards.push({
       cardFront: req.body.cardFront,
       cardBack: req.body.cardBack,
+      hint: req.body.hint ?? '',
     });
   }
   // if we are at the end already, add the card to the end
@@ -118,6 +123,7 @@ router.post('/:id/cards/:cardsListIndex', async (req, res) => {
     deck.cards.push({
       cardFront: req.body.cardFront,
       cardBack: req.body.cardBack,
+      hint: req.body.hint ?? '',
     });
   }
   // if we are in the middle of the deck, insert the card immediately after the current card
@@ -125,6 +131,7 @@ router.post('/:id/cards/:cardsListIndex', async (req, res) => {
     deck.cards.splice(parseInt(req.params.cardsListIndex) + 1, 0, {
       cardFront: req.body.cardFront,
       cardBack: req.body.cardBack,
+      hint: req.body.hint ?? '',
     });
   }
     await deck.save();
@@ -210,6 +217,7 @@ router.put('/:id/cards/front/:cardId/:cardsListIndex', async (req, res) => {
     if (!card) return res.sendStatus(404);
     card.cardFront = req.body.cardFront;
     card.cardBack = req.body.cardBack;
+    if (typeof req.body.hint === 'string') card.hint = req.body.hint;
     await deck.save();
     res.status(201).json(deck);
   } catch (err) {
@@ -227,6 +235,7 @@ router.put('/:id/cards/back/:cardId/:cardsListIndex', async (req, res) => {
     if (!card) return res.sendStatus(404);
     card.cardFront = req.body.cardFront;
     card.cardBack = req.body.cardBack;
+    if (typeof req.body.hint === 'string') card.hint = req.body.hint;
     await deck.save();
     res.status(201).json(deck);
   } catch (err) {

@@ -28,6 +28,23 @@ function route(router, method, path) {
   return router.stack.find((layer) => layer.route?.path === path && layer.route.methods[method]).route.stack.at(-1).handle;
 }
 
+test('card hints are saved on create and edit, and older edits preserve them', async () => {
+  const deck = new Deck({ userId: new mongoose.Types.ObjectId(), deckName: 'Hints', cards: [] });
+  deck.save = async () => deck;
+  Deck.findOne = async () => deck;
+  const params = { id: deck._id.toString(), cardsListIndex: '0' };
+  const created = response();
+  await route(decks, 'post', '/:id/cards/:cardsListIndex')({ params, body: { cardFront: 'Question', cardBack: 'Answer', hint: 'Clue' } }, created);
+  assert.equal(created.statusCode, 201);
+  assert.equal(deck.cards[0].hint, 'Clue');
+  params.cardId = deck.cards[0]._id.toString();
+  const edited = response();
+  await route(decks, 'put', '/:id/cards/front/:cardId/:cardsListIndex')({ params, body: { cardFront: 'Updated', cardBack: 'Answer' } }, edited);
+  assert.equal(deck.cards[0].hint, 'Clue');
+  await route(decks, 'put', '/:id/cards/back/:cardId/:cardsListIndex')({ params, body: { cardFront: 'Updated', cardBack: 'Answer', hint: '' } }, response());
+  assert.equal(deck.cards[0].hint, '');
+});
+
 test('mutating requests require the same-origin custom header', () => {
   const res = response();
   let passed = false;
