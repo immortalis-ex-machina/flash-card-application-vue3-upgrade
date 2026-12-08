@@ -10,6 +10,7 @@ const decks = require('../src/routes/api/decks').default;
 const users = require('../src/routes/api/users').default;
 const Deck = mongoose.model('Deck');
 const User = mongoose.model('User');
+const { nextReview } = require('../src/reviewSchedule');
 
 function response(userId = 'aaaaaaaaaaaaaaaaaaaaaaaa') {
   return {
@@ -26,6 +27,23 @@ function response(userId = 'aaaaaaaaaaaaaaaaaaaaaaaa') {
 function route(router, method, path) {
   return router.stack.find((layer) => layer.route?.path === path && layer.route.methods[method]).route.stack.at(-1).handle;
 }
+
+test('card hints are saved on create and edit, and older edits preserve them', async () => {
+  const deck = new Deck({ userId: new mongoose.Types.ObjectId(), deckName: 'Hints', cards: [] });
+  deck.save = async () => deck;
+  Deck.findOne = async () => deck;
+  const params = { id: deck._id.toString(), cardsListIndex: '0' };
+  const created = response();
+  await route(decks, 'post', '/:id/cards/:cardsListIndex')({ params, body: { cardFront: 'Question', cardBack: 'Answer', hint: 'Clue' } }, created);
+  assert.equal(created.statusCode, 201);
+  assert.equal(deck.cards[0].hint, 'Clue');
+  params.cardId = deck.cards[0]._id.toString();
+  const edited = response();
+  await route(decks, 'put', '/:id/cards/front/:cardId/:cardsListIndex')({ params, body: { cardFront: 'Updated', cardBack: 'Answer' } }, edited);
+  assert.equal(deck.cards[0].hint, 'Clue');
+  await route(decks, 'put', '/:id/cards/back/:cardId/:cardsListIndex')({ params, body: { cardFront: 'Updated', cardBack: 'Answer', hint: '' } }, response());
+  assert.equal(deck.cards[0].hint, '');
+});
 
 test('mutating requests require the same-origin custom header', () => {
   const res = response();
@@ -88,6 +106,46 @@ test('another user cannot read, edit, delete, or reorder a deck', async () => {
   const res = response(owner);
   await route(users, 'delete', '/:id')({ params: { id: target } }, res);
   assert.equal(res.statusCode, 404);
+});
+
+test('review intervals grow with recall and missed cards become due in ten minutes', () => {
+  const now = new Date('2026-01-01T12:00:00Z');
+  assert.equal(nextReview('again', 8, now).reviewDueAt.toISOString(), '2026-01-01T12:10:00.000Z');
+  assert.equal(nextReview('again', 8, now).reviewIntervalDays, 0);
+  assert.equal(nextReview('hard', 0, now).reviewIntervalDays, 1);
+  assert.equal(nextReview('gotIt', 0, now).reviewIntervalDays, 1);
+  assert.equal(nextReview('gotIt', 1, now).reviewIntervalDays, 3);
+  assert.equal(nextReview('gotIt', 3, now).reviewIntervalDays, 6);
+});
+
+test('review ratings require ownership, valid input and a current revision', async () => {
+  const handler = route(decks, 'put', '/:id/cards/:cardId/review');
+  const deckId = new mongoose.Types.ObjectId();
+  const cardId = new mongoose.Types.ObjectId();
+  const owner = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  const request = { params: { id: deckId.toString(), cardId: cardId.toString() }, body: { rating: 'gotIt', expectedRevision: 0 } };
+  Deck.findOne = async (query) => { assert.equal(query.userId, owner); return null; };
+  const denied = response(owner);
+  await handler(request, denied);
+  assert.equal(denied.statusCode, 404);
+  const invalid = response(owner);
+  await handler({ ...request, body: { rating: 'bad', expectedRevision: 0 } }, invalid);
+  assert.equal(invalid.statusCode, 400);
+  const deck = new Deck({ _id: deckId, userId: owner, cards: [{ _id: cardId, cardFront: 'a', cardBack: 'b' }] });
+  Deck.findOne = async () => deck;
+  let filter, update;
+  Deck.findOneAndUpdate = async (query, mutation) => { filter = query; update = mutation; return deck; };
+  const ok = response(owner);
+  await handler(request, ok);
+  assert.equal(ok.statusCode, 200);
+  assert.equal(filter.userId, owner);
+  assert.deepEqual(filter.cards.$elemMatch.reviewRevision, { $in: [null, 0] });
+  assert.equal(update.$set['cards.$.reviewRevision'], 1);
+  assert.equal(update.$set['cards.$.reviewIntervalDays'], 1);
+  Deck.findOneAndUpdate = async () => null;
+  const conflict = response(owner);
+  await handler(request, conflict);
+  assert.equal(conflict.statusCode, 409);
 });
 
 test('login returns a safe user and sets an HTTP-only session cookie', async () => {

@@ -1,108 +1,59 @@
 <template>
   <div id="singleDeck_css">
     <p v-if="reordering" role="status">Saving card order...</p>
-    <fieldset class="deckContent" :disabled="reordering" :class="{ savingOrder: reordering }">
+    <ReviewSession v-if="reviewActive" :deck-id="emittedObject._id" :back-first="backModeOn" @exit="reviewActive = false" />
+    <fieldset v-else class="deckContent" :disabled="reordering" :class="{ savingOrder: reordering }">
     <div id="welcomeUser">
       <div id="websiteIcon">
-        <img
-          id="logoImage"
-          v-if="!darkModeOn"
-          src="../assets/flashcardLogoSmall.png"
-          alt="LOGO"
-        />
-        <img
-          id="logoImage"
-          v-if="darkModeOn"
-          src="../assets/flashcardLogoSmallBlue.png"
-          alt="LOGO"
-        />
+        <AppLogo />
       </div>
       <div id="welcomeWords">
-        <h1 id="deckNameWelcome" v-if="!editDeckNameSelected">
+        <h1 id="deckNameWelcome">
           {{ emittedObject.deckName ? emittedObject.deckName : '' }}
         </h1>
-        <div id="welcomeWordsInput">
-          <input
-            type="text"
-            placeholder="Type the new deck name"
-            v-model="editDeckNameInput"
-            v-if="editDeckNameSelected"
-            v-focus
-            @keyup.enter="submitEditedDeckName"
-          />
-        </div>
       </div>
-      <div
+      <div class="account-menu" v-click-outside="pageWasClicked" @keydown.esc.stop.prevent="closeAccountMenu">
+      <button
         id="hamburgerMenu"
+        type="button"
+        aria-label="Menu"
+        :aria-expanded="hamburgerClicked"
+        aria-controls="hamburgerDropdown"
         v-on:click="hamburgerWasClicked"
-        v-click-outside="pageWasClicked"
       >
-        <img
-          id="hamburgerImage"
-          src="../assets/Hamburger_icon_small.svg.png"
-          alt="MENU"
-        />
+        <svg id="hamburgerImage" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+      </button>
+    <div id="hamburgerDropdown" class="scheme-menu" v-if="hamburgerClicked">
+      <p v-if="emittedUser.userName || menuUserName" class="menu-user-name">{{ emittedUser.userName || menuUserName }}</p>
+      <div class="menu-actions">
+        <button type="button" @click="returnToLoginPage"><ActionIcon name="logout" />Log out</button>
+        <button type="button" @click="goBackToDecks"><ActionIcon name="decks" />Back to decks</button>
+        <button v-if="!backModeOn" type="button" @click="enableBackMode"><ActionIcon name="backs" />Show backs first</button>
+        <button v-else type="button" @click="disableBackMode"><ActionIcon name="fronts" />Show fronts first</button>
       </div>
+      <ThemeSelector v-model="selectedTheme" />
+      <StorageInfo />
     </div>
-    <div id="hamburgerDropdown" v-if="hamburgerClicked">
-      <button v-on:click="returnToLoginPage()">Log Out</button> <br />
-      <button v-on:click="goBackToDecks">To Decks</button> <br />
-      <button v-if="!darkModeOn" v-on:click="enableDarkMode">DarkMode</button>
-      <button v-if="darkModeOn" v-on:click="disableDarkMode">LightMode</button>
-      <br />
-      <button v-if="!backModeOn" v-on:click="enableBackMode">ShowBacks</button>
-      <button v-if="backModeOn" v-on:click="disableBackMode">ShowFronts</button>
+      </div>
     </div>
 
     <div>
-      <button class="deckEditButton" v-on:click="editDeckName">
-        Edit Deck
-      </button>
-      <button class="deckDeleteButton" v-on:click="deleteDeckPressed">
-        Delete Deck
-      </button>
-      <button
+      <IconButton v-if="emittedObject.cards?.length && !addCardFront && !addCardBack && !editCardButtonPressed && !deleteCardButtonPressed" class="decksReturnButton" label="Review cards" icon="review" @click="reviewActive = true" />
+      <IconButton
         class="decksReturnButton"
         v-if="!deckIsShuffled"
         v-on:click="shuffleDeck"
-      >
-        Shuffle
-      </button>
-      <button
+        label="Shuffle" icon="shuffle"
+      />
+      <IconButton
         class="decksReturnButton"
         v-if="deckIsShuffled"
         v-on:click="unShuffleDeck"
-      >
-        Un-Shuffle
-      </button>
-      <br />
-      <input
-        class="cardInputBox"
-        type="text"
-        placeholder="Search the deck:"
-        v-model="deckSearchInput"
-        @keyup.enter="deckSearch"
+        label="Restore original order" icon="unshuffle"
       />
+      <IconButton v-if="!addCardFront && !addCardBack" class="addCardButton" label="Add card" icon="add" @click="addCard" />
+      <IconButton label="Search deck" icon="search" @click="openSearchDialog" />
     </div>
-
-    <p v-if="deleteDeckButtonPressed">
-      Are you sure that you want to delete
-      {{ emittedObject.deckName ? emittedObject.deckName : '' }}?
-    </p>
-    <button
-      class="decksReturnButton"
-      v-if="deleteDeckButtonPressed"
-      v-on:click="deleteDeck"
-    >
-      Yes, delete the deck.
-    </button>
-    <button
-      class="decksReturnButton"
-      v-if="deleteDeckButtonPressed"
-      v-on:click="doNotDeleteDeck"
-    >
-      No, don't delete the deck.
-    </button>
 
     <p v-if="deleteCardButtonPressed">
       Are you sure that you want to delete this card?
@@ -123,6 +74,16 @@
     </button>
 
     <div class="card" v-bind:class="{ flipped: cardSide === 'Front' }">
+      <div v-if="!addCardFront && !addCardBack && !editCardButtonPressed && !deleteCardButtonPressed" class="card-menu" v-click-outside="closeCardMenu" @keydown.esc.stop.prevent="dismissCardMenu">
+        <button ref="cardMenuTrigger" type="button" class="card-menu-trigger" aria-label="Card actions" :aria-expanded="cardMenuOpen" aria-controls="card-action-menu" @click="cardMenuOpen = !cardMenuOpen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
+        </button>
+        <div v-if="cardMenuOpen" id="card-action-menu" class="card-action-menu">
+          <button type="button" @click="cardMenuOpen = false; editCardPressed()"><ActionIcon name="edit" />Edit card</button>
+          <button type="button" @click="cardMenuOpen = false; deleteCardPressed()"><ActionIcon name="delete" />Delete card</button>
+          <button v-if="emittedObject.cards?.length > 1" type="button" @click="cardMenuOpen = false; openMoveDialog()"><ActionIcon name="move" />Move card</button>
+        </div>
+      </div>
       <p class="cardPromptClass1" v-if="!addCardFront && !addCardBack">
         {{ cardSide }}
         <input
@@ -217,39 +178,30 @@
         @keyup.enter="submitEditedCardBack"
       />
 
+      <div v-if="addCardFront || addCardBack || editCardButtonPressed" class="hintField">
+        <label for="cardHintInput">Hint (optional)</label>
+        <input id="cardHintInput" v-model="cardHintInput" type="text" maxlength="500" placeholder="Add a hint" />
+      </div>
+
       <div id="cardButtonsDiv">
         <em v-if="!isListeningForSpeech && speechInputResult != ''"
           >{{ speechScore }}% Correct</em
         >
-        <div class="voiceSettings">
-          <div class="voiceField">
-            <label for="languageSearch">Language</label>
-            <input id="languageSearch" v-model="languageSearch" list="languageOptions" type="search" placeholder="Search or choose a language" autocomplete="off" @input="selectLanguageFromSearch" />
-            <datalist id="languageOptions">
-              <option v-for="language in availableLanguages" :key="language.code" :value="language.name" />
-            </datalist>
-          </div>
-          <div class="voiceField">
-            <label for="selectBlock">Computer voice</label>
-            <select id="selectBlock" v-model="selectedLanguage" @change="saveVoicePreference">
-              <option value="">{{ recordingLanguage ? 'Default voice' : 'Select a language first' }}</option>
-              <option v-for="option in filteredVoices" :key="option.name" :value="option.name">
-                {{ voiceLabel(option) }}
-              </option>
-            </select>
-          </div>
-        </div>
         <em v-if="isListeningForSpeech">Listening to you...</em>
         <em v-if="!isListeningForSpeech && speechInputResult != ''">{{
           speechInputResult
         }}</em>
         <div class="audioActions">
-          <button class="cardButton" v-on:click="readCard">Computer voice</button>
-          <button v-if="emittedObject.cards?.length && !addCardFront && !addCardBack" class="cardButton" :disabled="recordingLoading" title="Human recordings may not be available for every card." @click="playRecording">
-            {{ recordingLoading ? 'Finding recording...' : 'Human recording' }}
-          </button>
-          <button class="cardButton" v-on:click="getSpeechInput">Speak</button>
+          <IconButton class="cardButton" label="Language settings" icon="language" @click="openLanguageDialog" />
+          <IconButton class="cardButton" label="Computer voice" icon="computer-voice" @click="readCard" />
+          <IconButton v-if="emittedObject.cards?.length && !addCardFront && !addCardBack" class="cardButton" :disabled="recordingLoading" label="Human recording" icon="sound" @click="playRecording" />
+          <div class="speechActions">
+            <IconButton class="cardButton" label="Speak" icon="speak" @click="getSpeechInput" />
+            <IconButton v-if="!addCardFront && !addCardBack && !editCardButtonPressed && emittedObject.cards?.[cardsListIndex]?.hint" class="cardButton" :label="hintRevealed ? 'Hide hint' : 'Show hint'" icon="hint" :aria-expanded="hintRevealed" aria-controls="cardHint" @click="hintRevealed = !hintRevealed" />
+          </div>
         </div>
+        <p v-if="hintRevealed && !addCardFront && !addCardBack && !editCardButtonPressed && emittedObject.cards?.[cardsListIndex]?.hint" id="cardHint" class="cardHint" role="status">{{ emittedObject.cards[cardsListIndex].hint }}</p>
+        <p v-if="recordingLoading" role="status">Finding recording...</p>
         <div v-if="recordingOptions.length > 1" class="voiceField recordingChoice">
           <label for="recordingChoice">Recording</label>
           <select id="recordingChoice" v-model="recordingIndex">
@@ -263,21 +215,14 @@
         </p>
         <p v-if="recordingError" class="recordingCredit" role="status">{{ recordingError }}</p>
         <div id="arrowsDiv">
-          <img
-            id="cardNavigationButton1"
-            v-on:click="updateCardIndex(-1)"
-            class="arrowImages"
-            src="../assets/leftArrow.png"
-            alt="left arrow"
-          />
+          <NavigationButton id="cardNavigationButton1" label="Previous card" direction="previous" @click="updateCardIndex(-1)" />
 
-          <button
+          <IconButton
             class="cardButton"
             v-on:click="flipCard"
             v-if="!addCardBack && !editCardButtonPressed && !backModeOn"
-          >
-            Flip Card
-          </button>
+            label="Flip card" icon="flip"
+          />
           <button
             class="cardButton"
             v-on:click="submitCard"
@@ -285,13 +230,12 @@
           >
             Submit Card
           </button>
-          <button
+          <IconButton
             class="cardButton"
             v-on:click="flipCard"
             v-if="!addCardFront && !editCardButtonPressed && backModeOn"
-          >
-            Flip Card
-          </button>
+            label="Flip card" icon="flip"
+          />
           <button
             class="cardButton"
             v-on:click="submitCard"
@@ -315,13 +259,7 @@
             Submit Edit
           </button>
 
-          <img
-            id="cardNavigationButton2"
-            v-on:click="updateCardIndex(1)"
-            class="arrowImages"
-            src="../assets/rightArrow.png"
-            alt="right arrow"
-          />
+          <NavigationButton id="cardNavigationButton2" label="Next card" direction="next" @click="updateCardIndex(1)" />
         </div>
       </div>
     </div>
@@ -332,22 +270,38 @@
     >
       Abort Add Card
     </button>
-    <button
-      class="addCardButton"
-      v-if="!addCardFront && !addCardBack"
-      v-on:click="addCard"
-    >
-      Add Card
-    </button>
-    <button class="deleteCardButton" v-on:click="deleteCardPressed">
-      Delete Card
-    </button>
-    <button class="editCardButton" v-on:click="editCardPressed">
-      Edit Card
-    </button>
-
-    <button v-if="emittedObject.cards?.length > 1 && !addCardFront && !addCardBack && !editCardButtonPressed && !deleteCardButtonPressed"
-      class="cardButton" type="button" @click="openMoveDialog">Move card</button>
+    <dialog ref="languageDialog" class="moveDialog languageDialog" aria-labelledby="languageDialogTitle">
+      <h2 id="languageDialogTitle">Language settings</h2>
+      <div class="voiceSettings">
+        <div class="voiceField">
+          <label for="languageSelect">Language</label>
+          <select id="languageSelect" ref="languageSelect" v-model="recordingLanguage">
+            <option value="">Select a language</option>
+            <option v-for="language in availableLanguages" :key="language.code" :value="language.code">{{ language.name }}</option>
+          </select>
+        </div>
+        <details class="voice-options">
+          <summary>Voice settings</summary>
+          <div class="voiceField">
+            <label for="selectBlock">Computer voice</label>
+            <select id="selectBlock" v-model="selectedLanguage" :disabled="!recordingLanguage" @change="saveVoicePreference">
+              <option value="">{{ recordingLanguage ? 'Automatic voice' : 'Select a language first' }}</option>
+              <option v-for="option in filteredVoices" :key="option.name" :value="option.name">{{ voiceLabel(option) }}</option>
+            </select>
+          </div>
+        </details>
+      </div>
+      <div class="moveDialogActions"><button type="button" @click="closeLanguageDialog">Done</button></div>
+    </dialog>
+    <dialog ref="searchDialog" class="moveDialog" aria-labelledby="searchDialogTitle" @close="searchError = ''">
+      <h2 id="searchDialogTitle">Search deck</h2>
+      <form @submit.prevent="deckSearch">
+        <label for="deckSearch">Search cards</label>
+        <input id="deckSearch" ref="searchInput" type="search" v-model="deckSearchInput" @input="searchError = ''" />
+        <p v-if="searchError" class="moveError" role="alert">{{ searchError }}</p>
+        <div class="moveDialogActions"><button type="button" @click="closeSearchDialog">Cancel</button><button type="submit">Search</button></div>
+      </form>
+    </dialog>
     <dialog ref="moveDialog" class="moveDialog" aria-labelledby="moveDialogTitle" @cancel="cancelMoveDialog" @close="moveDialogOpen = false">
       <h2 id="moveDialogTitle">Move card</h2>
       <p v-if="deckIsShuffled">Un-shuffle the deck to move cards.</p>
@@ -358,7 +312,7 @@
         <p v-if="reordering" role="status">Saving card order...</p>
         <div class="moveDialogActions">
           <button type="button" @click="closeMoveDialog">Cancel</button>
-          <button type="submit">Move card</button>
+          <button type="submit"><ActionIcon name="move" />Move card</button>
         </div>
       </form>
       <button v-if="deckIsShuffled" type="button" @click="closeMoveDialog">Close</button>
@@ -385,9 +339,6 @@
     <div class="snackbar" id="snackbar6">
       There are no cards to delete in this deck.
     </div>
-    <div class="snackbar" id="snackbar7">
-      No card matching the search term was found.
-    </div>
     <div class="snackbar" id="snackbar8">
       There are no cards to edit in this deck.
     </div>
@@ -405,6 +356,15 @@
 
 <script lang="ts">
 import axios from 'axios';
+import ActionIcon from './ActionIcon.vue';
+import IconButton from './IconButton.vue';
+import StorageInfo from './StorageInfo.vue';
+import { optionalStorageEnabled } from '../optionalStorage';
+import NavigationButton from './NavigationButton.vue';
+import ThemeSelector from './ThemeSelector.vue';
+import AppLogo from './AppLogo.vue';
+import { applyTheme, savedTheme } from '../themes';
+import ReviewSession from './ReviewSession.vue';
 const url = '/api/decks/';
 type Recording = { url: string; page: string; license: string; licenseUrl: string; author: string };
 const recordingCache = new Map<string, Recording[]>();
@@ -412,6 +372,7 @@ const recordingCacheStorageKey = 'flashcardRecordingCacheV1';
 const recordingCacheLifetime = 7 * 24 * 60 * 60 * 1000;
 function loadRecordingCache(key: string): Recording[] | undefined {
   if (recordingCache.has(key)) return recordingCache.get(key);
+  if (!optionalStorageEnabled()) return undefined;
   try {
     const entries = JSON.parse(localStorage.getItem(recordingCacheStorageKey) ?? '{}');
     const entry = entries[key];
@@ -425,6 +386,7 @@ function loadRecordingCache(key: string): Recording[] | undefined {
 }
 function saveRecordingCache(key: string, recordings: Recording[]) {
   recordingCache.set(key, recordings);
+  if (!optionalStorageEnabled()) return;
   try {
     const entries = JSON.parse(localStorage.getItem(recordingCacheStorageKey) ?? '{}');
     entries[key] = { savedAt: Date.now(), recordings };
@@ -457,31 +419,33 @@ interface Option {
 }
 
 interface Data {
+  reviewActive: boolean;
   cardSide: string;
   cardPrompt: string;
   cardFrontInput: string;
   cardBackInput: string;
+  cardHintInput: string;
+  hintRevealed: boolean;
   addCardFront: boolean;
   addCardBack: boolean;
   editCardFront: boolean;
   editCardBack: boolean;
   cardsListIndex: number;
-  editDeckNameSelected: boolean;
-  editDeckNameInput: string;
   numberSearchInput: number;
   cardId: string;
-  deleteDeckButtonPressed: boolean;
   deleteCardButtonPressed: boolean;
   editCardButtonPressed: boolean;
   optionList: Option[];
   selectedLanguage: string;
   recordingLanguage: string;
-  languageSearch: string;
   isMobile: boolean;
   deckSearchInput: string;
+  searchError: string;
   deckIsShuffled: boolean;
   hamburgerClicked: boolean;
-  darkModeOn: boolean;
+  cardMenuOpen: boolean;
+  menuUserName: string;
+  selectedTheme: string;
   backModeOn: boolean;
   isListeningForSpeech: boolean;
   speechInputResult: string;
@@ -517,7 +481,9 @@ if (typeof navigator !== 'undefined') {
 }
 
 export default {
+  components: { ReviewSession, ThemeSelector, AppLogo, ActionIcon, IconButton, NavigationButton, StorageInfo },
   props: {
+    emittedUser: { type: Object, default: () => ({}) },
     emittedObject: {
       type: Object,
       required: true,
@@ -559,31 +525,33 @@ export default {
 
   data(): Data {
     return {
+      reviewActive: false,
       cardSide: 'Front',
-      cardPrompt: "Please add a card by clicking the 'Add Card' button below.",
+      cardPrompt: 'No cards yet. Use the plus button to add one.',
       cardFrontInput: '',
       cardBackInput: '',
+      cardHintInput: '',
+      hintRevealed: false,
       addCardFront: false,
       addCardBack: false,
       editCardFront: false,
       editCardBack: false,
       cardsListIndex: 0,
-      editDeckNameSelected: false,
-      editDeckNameInput: '',
       numberSearchInput: 1,
       cardId: '',
-      deleteDeckButtonPressed: false,
       deleteCardButtonPressed: false,
       editCardButtonPressed: false,
       optionList: [],
       selectedLanguage: '',
       recordingLanguage: '',
-      languageSearch: '',
       isMobile: isMobile,
       deckSearchInput: '',
+      searchError: '',
       deckIsShuffled: false,
       hamburgerClicked: false,
-      darkModeOn: false,
+      cardMenuOpen: false,
+      menuUserName: '',
+      selectedTheme: savedTheme(),
       backModeOn: false,
       isListeningForSpeech: false,
       speechInputResult: '',
@@ -611,7 +579,6 @@ export default {
       });
       const names = new Intl.DisplayNames(['en'], { type: 'language' });
       return [...codes].map((code) => ({ code, name: names.of(code) ?? code }))
-        .filter((language) => language.code === this.recordingLanguage || language.name.toLowerCase().includes(this.languageSearch.toLowerCase().trim()))
         .sort((a, b) => a.name.localeCompare(b.name));
     },
     filteredVoices(): Option[] {
@@ -625,14 +592,14 @@ export default {
     cardPrompt: {
       handler() {
         this.resetRecording();
+        this.hintRevealed = false;
       },
     },
+    cardsListIndex() { this.hintRevealed = false; },
     recordingLanguage() {
       this.resetRecording();
-      if (this.recordingLanguage) {
-        this.languageSearch = new Intl.DisplayNames(['en'], { type: 'language' }).of(this.recordingLanguage) ?? this.recordingLanguage;
-      }
       try {
+        if (!optionalStorageEnabled()) { this.selectedLanguage = ''; return; }
         localStorage.setItem('flashcardLanguage', this.recordingLanguage);
         const savedVoice = localStorage.getItem(`flashcardVoice:${this.recordingLanguage}`) ?? '';
         this.selectedLanguage = this.filteredVoices.some((voice: Option) => voice.name === savedVoice) ? savedVoice : '';
@@ -648,14 +615,20 @@ export default {
     if (this.reorderMessageTimer !== null) clearTimeout(this.reorderMessageTimer);
   },
   methods: {
-    selectLanguageFromSearch() {
-      const input = this.languageSearch.trim().toLocaleLowerCase();
-      const match = this.availableLanguages.find((language: { code: string; name: string }) => language.name.toLocaleLowerCase() === input);
-      this.recordingLanguage = match?.code ?? '';
+    openLanguageDialog() {
+      (this.$refs.languageDialog as HTMLDialogElement).showModal();
+      this.$nextTick(() => (this.$refs.languageSelect as HTMLSelectElement).focus());
+    },
+    closeLanguageDialog() { (this.$refs.languageDialog as HTMLDialogElement).close(); },
+    closeCardMenu() { this.cardMenuOpen = false; },
+    dismissCardMenu() {
+      if (!this.cardMenuOpen) return;
+      this.cardMenuOpen = false;
+      (this.$refs.cardMenuTrigger as HTMLButtonElement | undefined)?.focus();
     },
     saveVoicePreference() {
       try {
-        if (this.recordingLanguage) localStorage.setItem(`flashcardVoice:${this.recordingLanguage}`, this.selectedLanguage);
+        if (this.recordingLanguage && optionalStorageEnabled()) localStorage.setItem(`flashcardVoice:${this.recordingLanguage}`, this.selectedLanguage);
       } catch { /* Storage is optional. */ }
     },
     voiceLabel(option: Option) {
@@ -768,63 +741,42 @@ export default {
     hamburgerWasClicked() {
       if (!this.hamburgerClicked) {
         this.hamburgerClicked = true;
+        if (!this.emittedUser.userName && !this.menuUserName) {
+          axios.get('/api/users/me').then(response => { this.menuUserName = response.data.userName || ''; }).catch(() => {});
+        }
       } else {
         this.hamburgerClicked = false;
       }
     },
-    pageWasClicked() {
-      if (this.hamburgerClicked) {
-        this.hamburgerClicked = false;
-      }
-    },
-    disableDarkMode() {
-      this.darkModeOn = false;
-      localStorage.setItem('darkModeOn', String(this.darkModeOn));
-      document.documentElement.style.setProperty('--primary-color', '#8C1A62');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#81175a'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#EEE1D6');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#ddd1c7'
-      );
-    },
-    enableDarkMode() {
-      this.darkModeOn = true;
-      localStorage.setItem('darkModeOn', String(this.darkModeOn));
-      document.documentElement.style.setProperty('--primary-color', '#325573');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#2d4c68'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#B6D6F2');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#517EA6'
-      );
+    pageWasClicked() { this.hamburgerClicked = false; },
+    closeAccountMenu(event: KeyboardEvent) {
+      if (!this.hamburgerClicked) return;
+      this.hamburgerClicked = false;
+      (event.currentTarget as HTMLElement).querySelector('button')?.focus();
     },
     disableBackMode() {
       this.backModeOn = false;
       this.cardSide = 'Front';
-      this.cardPrompt = this.emittedObject.cards[this.cardsListIndex].cardFront;
+      if (this.emittedObject.cards?.length) this.cardPrompt = this.emittedObject.cards[this.cardsListIndex].cardFront;
     },
     enableBackMode() {
       this.backModeOn = true;
       this.cardSide = 'Back';
-      this.cardPrompt = this.emittedObject.cards[this.cardsListIndex].cardBack;
+      if (this.emittedObject.cards?.length) this.cardPrompt = this.emittedObject.cards[this.cardsListIndex].cardBack;
     },
+    openSearchDialog() {
+      this.deckSearchInput = '';
+      this.searchError = '';
+      (this.$refs.searchDialog as HTMLDialogElement).showModal();
+      this.$nextTick(() => (this.$refs.searchInput as HTMLInputElement).focus());
+    },
+    closeSearchDialog() { (this.$refs.searchDialog as HTMLDialogElement).close(); },
     async deckSearch() {
-      if (await this.checkForMatchRecursive(1)) {
-        return;
-      }
-      // if there was no match, show the snackbar saying that there wasn't a match
-      else {
-        this.deckSearchInput = '';
-        this.showSnackBar('snackbar7');
-        return;
-      }
+      this.deckSearchInput = this.deckSearchInput.trim();
+      if (!this.deckSearchInput) { this.searchError = 'Enter a search term.'; return; }
+      this.searchError = '';
+      if (await this.checkForMatchRecursive(1)) this.closeSearchDialog();
+      else this.searchError = 'No matching card found. Try another search.';
     },
 
     async checkForMatchRecursive(
@@ -897,6 +849,7 @@ export default {
       this.cardSide = sideToDisplay;
       this.cardPrompt =
         this.emittedObject.cards[this.cardsListIndex][searchProperty];
+      this.cardId = this.emittedObject.cards[this.cardsListIndex]._id;
       this.deckSearchInput = '';
       this.numberSearchInput = this.cardsListIndex + 1;
     },
@@ -924,7 +877,7 @@ export default {
     populateVoiceList() {
       try {
         this.optionList = speechSynthesis.getVoices();
-        const savedVoice = localStorage.getItem(`flashcardVoice:${this.recordingLanguage}`);
+        const savedVoice = optionalStorageEnabled() ? localStorage.getItem(`flashcardVoice:${this.recordingLanguage}`) : null;
         if (savedVoice && this.filteredVoices.some((voice: Option) => voice.name === savedVoice)) this.selectedLanguage = savedVoice;
       } catch (err) {
         console.log('Error with getVoices in populateVoiceList.\n');
@@ -1083,6 +1036,8 @@ export default {
       }
     },
     addCard() {
+      this.cardHintInput = '';
+      this.hintRevealed = false;
       if (this.backModeOn) {
         this.cardSide = 'Back';
         this.addCardBack = true;
@@ -1101,6 +1056,7 @@ export default {
       }
       this.cardFrontInput = '';
       this.cardBackInput = '';
+      this.cardHintInput = '';
       if (this.emittedObject.cards?.length === 0) {
         return;
       } else {
@@ -1126,6 +1082,7 @@ export default {
       }
       this.cardFrontInput = '';
       this.cardBackInput = '';
+      this.cardHintInput = '';
       if (this.emittedObject.cards?.length === 0) {
         return;
       } else {
@@ -1148,7 +1105,7 @@ export default {
       }
       const response = await axios.post(
         url + this.emittedObject._id + '/cards/' + this.cardsListIndex,
-        { cardFront: this.cardFrontInput, cardBack: this.cardBackInput }
+        { cardFront: this.cardFrontInput, cardBack: this.cardBackInput, hint: this.cardHintInput.trim() }
       );
       if (response.status !== 201) {
         console.log('error: ', response);
@@ -1167,6 +1124,7 @@ export default {
       }
       this.cardFrontInput = '';
       this.cardBackInput = '';
+      this.cardHintInput = '';
       if (updatedDeck.cards?.length - this.cardsListIndex > 1) {
         this.cardsListIndex += 1;
       }
@@ -1195,6 +1153,7 @@ export default {
         {
           cardFront: this.cardFrontInput,
           cardBack: this.emittedObject.cards[this.cardsListIndex].cardBack,
+          hint: this.cardHintInput.trim(),
         }
       );
       if (response.status !== 201) {
@@ -1208,6 +1167,7 @@ export default {
       this.editCardFront = false;
       this.editCardButtonPressed = false;
       this.cardFrontInput = '';
+      this.cardHintInput = '';
       this.cardPrompt = updatedDeck.cards[this.cardsListIndex].cardFront;
     },
     updateAndEmitDeck({
@@ -1241,6 +1201,7 @@ export default {
         {
           cardFront: this.emittedObject.cards[this.cardsListIndex].cardFront,
           cardBack: this.cardBackInput,
+          hint: this.cardHintInput.trim(),
         }
       );
       if (response.status !== 201) {
@@ -1254,6 +1215,7 @@ export default {
       this.editCardBack = false;
       this.editCardButtonPressed = false;
       this.cardBackInput = '';
+      this.cardHintInput = '';
       this.cardPrompt = updatedDeck.cards[this.cardsListIndex].cardBack;
     },
     updateCardIndex(indexToAdd: number) {
@@ -1297,6 +1259,10 @@ export default {
         return;
       } else {
         this.editCardButtonPressed = true;
+        this.cardHintInput = this.emittedObject.cards[this.cardsListIndex].hint ?? '';
+        this.cardFrontInput = this.emittedObject.cards[this.cardsListIndex].cardFront;
+        this.cardBackInput = this.emittedObject.cards[this.cardsListIndex].cardBack;
+        this.hintRevealed = false;
         if (this.cardSide === 'Front') {
           this.editCardFront = true;
         }
@@ -1344,7 +1310,7 @@ export default {
         }
       } else {
         this.cardPrompt =
-          "Please add a card by clicking the 'Add Card' button below.";
+          'No cards yet. Use the plus button to add one.';
       }
       this.numberSearchInput = this.cardsListIndex + 1;
     },
@@ -1462,40 +1428,6 @@ export default {
       this.cardId = updatedDeck.cards[this.cardsListIndex]._id;
       this.deckIsShuffled = false;
     },
-    deleteDeckPressed() {
-      this.deleteDeckButtonPressed = true;
-    },
-    async deleteDeck() {
-      this.deleteDeckButtonPressed = false;
-      await axios.delete(url + this.emittedObject._id + '/deckName');
-      this.goBackToDecks();
-    },
-    async doNotDeleteDeck() {
-      this.deleteDeckButtonPressed = false;
-    },
-    editDeckName() {
-      this.editDeckNameSelected = true;
-    },
-    async submitEditedDeckName() {
-      if (this.editDeckNameInput == '') {
-        this.editDeckNameSelected = false;
-        this.showSnackBar('snackbar4');
-        return;
-      }
-      // this.emittedObject.deckName = this.editDeckNameInput;
-      this.updateAndEmitDeck({ deckName: this.editDeckNameInput });
-
-      const response = await axios.put(
-        url + this.emittedObject._id + '/deckName',
-        { deckName: this.editDeckNameInput }
-      );
-      if (response.status !== 201) {
-        console.log('error: ', response);
-      }
-      this.editDeckNameInput = '';
-      this.editDeckNameSelected = false;
-    },
-
     showSnackBar(snackBarNum: string) {
       // Get the snackbar DIV
       let snackBarElement = document.getElementById(snackBarNum);
@@ -1512,37 +1444,8 @@ export default {
     },
   },
   async created() {
-    const localDarkMode = localStorage.getItem('darkModeOn');
-    if (localDarkMode === 'true') {
-      this.darkModeOn = true;
-    } else if (localDarkMode === 'false') {
-      this.darkModeOn = false;
-    }
-    if (this.darkModeOn == undefined || this.darkModeOn == false) {
-      document.documentElement.style.setProperty('--primary-color', '#8C1A62');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#81175a'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#EEE1D6');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#ddd1c7'
-      );
-    } else if (this.darkModeOn == true) {
-      document.documentElement.style.setProperty('--primary-color', '#325573');
-      document.documentElement.style.setProperty(
-        '--secondary-color',
-        '#2d4c68'
-      );
-      document.documentElement.style.setProperty('--tertiary-color', '#B6D6F2');
-      document.documentElement.style.setProperty(
-        '--quaternary-color',
-        '#517EA6'
-      );
-    }
-
-    try { this.recordingLanguage = localStorage.getItem('flashcardLanguage') ?? ''; } catch { /* Storage is optional. */ }
+    applyTheme(this.selectedTheme);
+    try { if (optionalStorageEnabled()) this.recordingLanguage = localStorage.getItem('flashcardLanguage') ?? ''; } catch { /* Storage is optional. */ }
     this.populateVoiceList();
     try {
       if (speechSynthesis.onvoiceschanged !== undefined) {
@@ -1593,10 +1496,10 @@ export default {
   box-sizing: border-box;
   width: min(24rem, calc(100% - 2rem));
   padding: 1.5rem;
-  border: 1px solid #8c1a62;
+  border: 1px solid var(--primary-color);
   border-radius: 0.75rem;
-  background: #fff;
-  color: #3c2433;
+  background: var(--tertiary-color);
+  color: var(--primary-color);
   box-shadow: 0 8px 30px rgb(0 0 0 / 30%);
   text-align: left;
 }
@@ -1606,7 +1509,7 @@ export default {
 .moveDialog input { box-sizing: border-box; width: 100%; padding: 0.5rem; font: inherit; }
 .moveDialogActions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
 .moveDialog button { padding: 0.45rem 0.8rem; font: inherit; cursor: pointer; }
-.moveError { color: #8b2e17; }
+.moveError { color: var(--primary-color); font-weight: 700; }
 .reorderNotification {
   position: fixed;
   z-index: 10;
@@ -1620,17 +1523,17 @@ export default {
   align-items: center;
   gap: 0.75rem;
   padding: 0.8rem 1rem;
-  border: 1px solid #8b5c18;
+  border: 1px solid var(--primary-color);
   border-radius: 0.65rem;
-  background: #fff7e8;
-  color: #4d3109;
+  background: var(--tertiary-color);
+  color: var(--primary-color);
   box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
   text-align: left;
 }
 .reorderNotification.success {
-  border-color: #21734b;
-  background: #eaf8ef;
-  color: #174c32;
+  border-color: var(--button-color);
+  background: var(--tertiary-color);
+  color: var(--primary-color);
 }
 .notificationIcon {
   flex: none;
@@ -1661,11 +1564,14 @@ export default {
 
 .voiceSettings {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
   margin-top: 1.25rem;
   text-align: left;
 }
+
+.voice-options summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+.voice-options .voiceField { margin-top: 0.5rem; }
+.languageDialog .voiceField select { border: 1px solid var(--primary-color); }
 
 .voiceField {
   display: flex;
@@ -1690,8 +1596,8 @@ export default {
   padding: 0.5rem 0.65rem;
   border: 1px solid transparent;
   border-radius: 0.5rem;
-  background: #fff;
-  color: #242424;
+  background: var(--tertiary-color);
+  color: var(--primary-color);
   font: inherit;
   font-size: 0.95rem;
 }
@@ -1704,12 +1610,21 @@ export default {
   margin-top: 1.15rem;
 }
 
+.speechActions { display: flex; gap: 0.5rem; }
+
 .audioActions .cardButton {
   height: auto;
   min-height: 2.5rem;
   margin: 0;
   padding: 0.45rem 0.75rem;
   font-size: 0.9rem;
+}
+
+#singleDeck_css .iconAction {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0.6rem;
 }
 
 .recordingChoice {
@@ -1746,10 +1661,7 @@ export default {
   justify-content: space-between;
 }
 
-#logoImage {
-  padding-left: 0.5em;
-  padding-top: 0.5em;
-}
+#websiteIcon { padding: 0.5em; }
 
 #welcomeWords {
   display: flex;
@@ -1762,17 +1674,29 @@ export default {
 }
 
 #hamburgerImage {
-  padding-top: 1.4em;
-  padding-right: 1.4em;
+  display: block;
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
 }
+
+.account-menu { position: relative; align-self: center; margin: 1em; z-index: 5; }
+#singleDeck_css #hamburgerMenu { margin: 0; padding: 0.5em; }
 
 #hamburgerDropdown {
   position: absolute;
-  top: 4em;
-  right: 0em;
-  background-color: var(--quaternary-color);
+  top: calc(100% + 0.25rem);
+  right: 0;
   box-shadow: 0 4px 8px 0 rgb(0 0 0 / 20%), 0 6px 20px 0 rgb(0 0 0 / 19%);
 }
+
+.menu-actions { display: flex; flex-direction: column; gap: 0.5rem; }
+.menu-user-name { margin: 0 0 0.25rem; font-weight: 700; overflow-wrap: anywhere; }
+.menu-actions button { display: flex; align-items: center; gap: 0.35rem; width: 100%; margin: 0; padding: 0.65rem 0.8rem; text-align: left; }
+.menu-actions :deep(.action-icon) { margin: 0; }
 
 #selectBlock {
   border-radius: 8px;
@@ -1780,7 +1704,8 @@ export default {
 
 .cardButton {
   width: fit-content;
-  height: 2em;
+  min-height: 44px;
+  height: auto;
   font-size: large;
   margin-top: 0.75em;
 }
@@ -1798,7 +1723,7 @@ export default {
 
 .cardPromptClass1 {
   font-size: x-large;
-  color: white;
+  color: var(--tertiary-color);
   display: inline;
 }
 
@@ -1808,7 +1733,13 @@ export default {
   overflow-wrap: anywhere;
 }
 
+.hintField { width: min(100%, 22rem); margin-top: 1rem; text-align: left; }
+.hintField label { display: block; margin-bottom: 0.3rem; font-size: 0.85rem; font-weight: 600; }
+.hintField input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0.5rem; font: inherit; }
+.cardHint { max-width: 100%; margin: 0.5rem 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+
 .card {
+  position: relative;
   box-sizing: border-box;
   border: 0.1em;
   border-radius: 0.5em;
@@ -1824,6 +1755,13 @@ export default {
   color: var(--tertiary-color);
   box-shadow: 0 4px 8px 0 rgb(0 0 0 / 20%), 0 6px 20px 0 rgb(0 0 0 / 19%);
 }
+
+.card-menu { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 3; }
+#singleDeck_css .card-menu-trigger { display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0.6rem; }
+.card-menu-trigger svg { width: 22px; height: 22px; fill: currentColor; }
+.card-action-menu { position: absolute; top: 100%; right: 0; display: flex; flex-direction: column; width: 10rem; padding: 0.35rem; border: 1px solid var(--primary-color); border-radius: 8px; background: var(--tertiary-color); box-shadow: 0 4px 12px rgb(0 0 0 / 25%); }
+#singleDeck_css .card-action-menu button { margin: 0; padding: 0.55rem 0.7rem; text-align: left; }
+#singleDeck_css .card-action-menu button + button { margin-top: 0.3rem; }
 
 .flipped {
   background-color: var(--secondary-color);
@@ -1844,10 +1782,25 @@ export default {
   height: 2em;
 }
 
-.arrowImages {
-  border-radius: 8em;
-  max-width: 3em;
+#singleDeck_css .arrowNavigation {
+  display: grid;
+  place-items: center;
+  flex: 0 0 3em;
+  width: 3em;
+  height: 3em;
+  margin: 0;
+  padding: 0.55em;
+  border: 2px solid var(--tertiary-color);
+  border-radius: 50%;
+  background: var(--tertiary-color);
+  color: var(--primary-color);
 }
+#singleDeck_css .arrowNavigation:hover {
+  background: var(--tertiary-color);
+  border-color: var(--tertiary-color);
+  box-shadow: 0 0 0 3px var(--button-color);
+}
+#singleDeck_css .arrowNavigation:focus-visible { outline-color: var(--tertiary-color); }
 
 #arrowsDiv {
   display: flex;

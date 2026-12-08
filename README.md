@@ -14,7 +14,7 @@ Using responsive styling, the webpage looks great on both large and small screen
 Note: the first two months of this project's code can be found at https://github.com/immortalis-ex-machina/flash-card-application-early-days (at the time, I wanted a clean slate, so I moved my code into this current repository).
 
 ## Upgraded to Vue 3
-This project has been upgraded from Vue 2 to Vue 3. It has also been upgraded to use TypeScript and node version 20 instead of node version 16. You can view the original Vue 2 project (before the upgrade) at https://github.com/immortalis-ex-machina/flash-card-application
+This project has been upgraded from Vue 2 to Vue 3 and uses TypeScript. You can view the original Vue 2 project (before the upgrade) at https://github.com/immortalis-ex-machina/flash-card-application
 
 ## :arrow_right: Setting up
 
@@ -29,7 +29,7 @@ clientDIST = "/../../client/dist/"
 
 - and set up your mongodb to use that url.
 - Once those are updated **cd** into the client and run `npm install` and `npm run build`. This will generate a dist folder to be served. Then open a new terminal tab and **cd** to the server folder and run `npm install` and `npm run start`. Open localhost:5000 in web browser.
-- Please note that this project uses Node version 20.10.0 (use nvm, the node version manager to control which version of node you are using).
+- Use Node 22.12 or later in the 22.x line, Node 24.x, or Node 26 or later. These versions satisfy both the installed Vite and Vitest requirements.
 
 ### Local development with Vite
 
@@ -47,7 +47,7 @@ For an integration check, run the server and client against a disposable local M
 
 ## Vitest Testing (Unit Tests)
 
-There is a Vitest unit testing suite in the client folder. **cd** into the client folder and run `npm run test` to run the Vitest tests.
+There is a Vitest browser testing suite in the client folder. Run `npm test` in the client directory for watch mode, or `npx vitest run` for a single run. The configured Playwright browser provider uses Chrome and connects to a local test server.
 
 ## Cypress Testing (End-to-End and Integration Testing)
 
@@ -58,6 +58,8 @@ There is also a Cypress testing suite in the client folder. **cd** into the clie
 - :white_check_mark: Create Users
 - :white_check_mark: Add CSS
 - :white_check_mark: Add a way to shuffle the cards
+- :white_check_mark: Review cards in a self-rated session, see a summary, and retry cards not remembered
+- :white_check_mark: Allow cards to be reordered
 - :white_check_mark: Add language support for audio output so that the cards can be read to the user in the specified language
 - :white_check_mark: Add a Search Deck Button
 - :white_check_mark: Add an Edit Card Button
@@ -95,16 +97,31 @@ There is also a Cypress testing suite in the client folder. **cd** into the clie
 - :white_check_mark: I upgraded from the Jest unit testing framework to the Vitest unit testing framework
 - :white_check_mark: Upgrade client and server dependencies and update the password hashing implementation to Argon2id
 - :white_check_mark: Add human pronunciation recordings from Wikimedia Commons when an exact recording is available, with source and licence information
-- :white_check_mark: Simplify language and voice selection with searchable language names in English and saved preferences
+- :white_check_mark: Simplify language and voice selection with a language dropdown and optional voice settings
+- :white_check_mark: Add optional card hints, individual deck cover colors, and browser-storage controls
 - :white_check_mark: Add local development support with Vite and proxy API requests to the Express server
 
 ## Future Work
 
 - Add voice control of the buttons
-- Allow cards to be reordered
 - Add a backup for the database
-- Allow each notebook to have a user-choosable color to allow for further customization
 - Save each user's preference for dark or light mode in the database and load that preference the next time that they log in.
+
+### Reviewing a deck
+
+Open a non-empty deck and select the **Review cards** icon. New cards and cards whose review time has arrived appear in the session. Reveal each answer, then choose **Didn't remember**, **Remembered with difficulty**, or **Remembered easily**. Each rating is saved immediately. Cards you didn't remember are due again in 10 minutes and can also be retried at the end of the session. A difficult card is due after at least one day; an easily remembered card starts at one day and its interval grows with subsequent successful reviews. A retry updates the card's schedule too. The summary covers the current round, and the **Show fronts first** / **Show backs first** menu setting determines which side appears first. If nothing is due, the next review time is shown.
+
+### Working with decks and cards
+
+Use the plus button beside the library menu to create a deck and choose its cover color. Each notebook's three-dot menu contains options to rename or delete the deck. On a deck page, use the plus button to add a card, the magnifying glass to search its fronts and backs, and the card's three-dot menu to edit, delete, or move a card. Shuffling is temporary and does not change the saved order.
+
+Cards can include an optional hint. Enter it while adding or editing a card, then use the lightbulb button to reveal or hide it in the deck or during a review session. The globe button opens language settings; computer voices are selected automatically unless you choose one under **Voice settings**. Human recordings are looked up on Wikimedia Commons when requested and may not be available for every card.
+
+### Cookies and browser storage
+
+The sign-in session uses an HTTP-only cookie. The app also uses browser storage for navigation, appearance and language preferences, and a cache of human-recording searches. Choose **Storage details** on the login page or in the menu to review the uses and turn off saved preferences and the persistent recording cache. Turning them off removes those optional browser entries; it does not delete your account, decks, or cards. The app remembers the opt-out in the browser and keeps the sign-in and navigation data it needs for the session. Clearing site data also removes the opt-out and saved notice dismissal.
+
+Storage and privacy requirements depend on the deployment and jurisdiction. Review the app's use of cookies and local storage, including third-party recording requests, before deploying it.
 
 ## Videos
 https://github.com/immortalis-ex-machina/flash-card-application-vue3-upgrade/assets/59401762/d25a2c87-f0c1-48b2-9ba8-a83e711802cd

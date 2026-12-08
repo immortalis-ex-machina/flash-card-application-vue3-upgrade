@@ -3,7 +3,9 @@ import App from './App.vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import Routes from './routes';
 import axios from 'axios';
+import { applyTheme, savedTheme } from './themes';
 
+applyTheme(savedTheme());
 const app = createApp(App);
 
 const router = createRouter({
