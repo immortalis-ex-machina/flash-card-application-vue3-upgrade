@@ -1,3 +1,5 @@
+import { optionalStorageEnabled } from './optionalStorage';
+
 export const themes = [
   { name: 'Raspberry', button: '#245b50', buttonHover: '#19473e', colors: ['#8C1A62', '#81175a', '#EEE1D6', '#ddd1c7'] },
   { name: 'Blueberry', button: '#743b21', buttonHover: '#592c18', colors: ['#325573', '#2d4c68', '#B6D6F2', '#517EA6'] },
@@ -21,18 +23,27 @@ export const themes = [
   { name: 'Cinnamon', button: '#733F2D', buttonHover: '#5b3224', colors: ['#733F2D', '#5b3224', '#F2F2F2', '#D99F59'] },
 ] as const;
 
+let currentTheme: string | null = null;
+
 export function savedTheme(): string {
-  const saved = localStorage.getItem('colorScheme');
-  if (themes.some((theme) => theme.name === saved)) return saved!;
-  return localStorage.getItem('darkModeOn') === 'true' ? 'Blueberry' : 'Raspberry';
+  if (currentTheme) return currentTheme;
+  try {
+    if (optionalStorageEnabled()) {
+      const saved = localStorage.getItem('colorScheme');
+      if (themes.some((theme) => theme.name === saved)) return saved!;
+      if (localStorage.getItem('darkModeOn') === 'true') return 'Blueberry';
+    }
+  } catch { /* Use the default when storage is unavailable. */ }
+  return 'Raspberry';
 }
 
 export function applyTheme(name: string): void {
   const theme = themes.find((option) => option.name === name) ?? themes[0];
+  currentTheme = theme.name;
   ['primary', 'secondary', 'tertiary', 'quaternary'].forEach((key, index) => {
     document.documentElement.style.setProperty(`--${key}-color`, theme.colors[index]);
   });
   document.documentElement.style.setProperty('--button-color', theme.button);
   document.documentElement.style.setProperty('--button-hover-color', theme.buttonHover);
-  localStorage.setItem('colorScheme', theme.name);
+  try { if (optionalStorageEnabled()) localStorage.setItem('colorScheme', theme.name); } catch { /* Keep the theme for this page. */ }
 }

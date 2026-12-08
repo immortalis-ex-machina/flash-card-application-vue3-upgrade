@@ -60,6 +60,8 @@ input {
 }
 
 button {
+  min-height: 44px;
+  min-width: 44px;
   color: #14075e;
   background-color: #2ad592;
 }

@@ -22,6 +22,7 @@ describe('Welcome Page', () => {
     cy.get('[data-testid="login-password"]').type(password);
     cy.get('[data-testid="login-button"]').click();
     cy.location('pathname').should('match', /^\/welcome\/?$/);
-    cy.contains('h1', username).should('be.visible');
+    cy.get('#hamburgerMenu').click();
+    cy.get('#hamburgerDropdown').should('contain.text', username);
   });
 });

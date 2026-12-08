@@ -101,18 +101,10 @@
     </div>
 
     <div id="notificationPopup" v-if="!boxAcknowledged">
-      <div id="notificationBox" v-if="!boxAcknowledged">
-        To function properly, this website stores some essential information in
-        the browser's local storage.
-      </div>
-      <button
-        id="notificationButton"
-        v-if="!boxAcknowledged"
-        v-on:click="notificationButtonClicked()"
-      >
-        Okay
-      </button>
+      <p>This app uses a sign-in cookie and browser storage to remember settings and help it work.</p>
+      <button id="notificationButton" type="button" @click="notificationButtonClicked">Dismiss</button>
     </div>
+    <div class="storage-details"><StorageInfo /></div>
     <div class="snackbar" id="snackbar1">Incorrect username or password.</div>
     <div class="snackbar" id="snackbar2">UserName Already Taken</div>
     <div class="snackbar" id="snackbar3">Too many attempts. Please try again later.</div>
@@ -128,11 +120,12 @@
 <script lang="ts">
 import axios from 'axios';
 import AppLogo from './AppLogo.vue';
+import StorageInfo from './StorageInfo.vue';
 const url = '/api/users/';
 
 export default {
   name: 'LoginPage',
-  components: { AppLogo },
+  components: { AppLogo, StorageInfo },
   props: {},
   data() {
     return {
@@ -147,6 +140,7 @@ export default {
   methods: {
     notificationButtonClicked() {
       this.boxAcknowledged = true;
+      try { localStorage.setItem('storageNoticeDismissedV1', 'true'); } catch { /* The notice may reappear if storage is unavailable. */ }
     },
     activateShowLogin() {
       this.showLogin = true;
@@ -225,6 +219,9 @@ export default {
       this.passwordInputNew = '';
     },
   },
+  created() {
+    try { this.boxAcknowledged = localStorage.getItem('storageNoticeDismissedV1') === 'true'; } catch { /* Show the notice when storage is unavailable. */ }
+  },
 };
 </script>
 
@@ -246,12 +243,20 @@ export default {
 #notificationPopup {
   border: solid var(--primary-color);
   background-color: var(--tertiary-color);
-  display: inline-flex;
-  width: 80%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  width: 90%;
   max-width: 30em;
   margin: auto;
   border-radius: 8px;
+  padding: 0.75rem;
+  text-align: left;
 }
+#notificationPopup p { flex: 1 1 14rem; margin: 0; }
+.storage-details { margin: 0.5rem auto 1rem; }
 
 #logoANDkeys { display: flex; justify-content: center; margin: 1rem 0; }
 

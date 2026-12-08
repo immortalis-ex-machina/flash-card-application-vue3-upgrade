@@ -17,6 +17,10 @@
       <div class="review-card" aria-live="polite">
         <p>{{ backFirst ? 'Back' : 'Front' }}</p>
         <p class="card-text">{{ backFirst ? currentCard.cardBack : currentCard.cardFront }}</p>
+        <template v-if="currentCard.hint">
+          <IconButton :label="hintRevealed ? 'Hide hint' : 'Show hint'" icon="hint" :aria-expanded="hintRevealed" aria-controls="reviewHint" @click="hintRevealed = !hintRevealed" />
+          <p v-if="hintRevealed" id="reviewHint" class="review-hint" role="status">{{ currentCard.hint }}</p>
+        </template>
         <template v-if="revealed">
           <hr />
           <p>{{ backFirst ? 'Front' : 'Back' }}</p>
@@ -48,8 +52,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import axios from 'axios';
+import IconButton from './IconButton.vue';
 
-type Card = { _id: string; cardFront: string; cardBack: string; reviewDueAt?: string; reviewRevision?: number };
+type Card = { _id: string; cardFront: string; cardBack: string; hint?: string; reviewDueAt?: string; reviewRevision?: number };
 type Rating = 'again' | 'hard' | 'gotIt';
 const props = defineProps<{ deckId: string; backFirst: boolean }>();
 defineEmits<{ exit: [] }>();
@@ -57,6 +62,7 @@ defineEmits<{ exit: [] }>();
 const queue = ref<Card[]>([]);
 const index = ref(0);
 const revealed = ref(false);
+const hintRevealed = ref(false);
 const missed = ref<Card[]>([]);
 const counts = ref<Record<Rating, number>>({ again: 0, hard: 0, gotIt: 0 });
 const currentCard = computed(() => queue.value[index.value]);
@@ -98,6 +104,7 @@ async function rate(rating: Rating) {
     if (rating === 'again') missed.value.push(response.data);
     index.value++;
     revealed.value = false;
+    hintRevealed.value = false;
   } catch (error) {
     saveError.value = axios.isAxiosError(error) && error.response?.status === 409
       ? 'This card was reviewed elsewhere. Exit and start a new review to refresh it.'
@@ -114,6 +121,7 @@ function retry() {
   counts.value = { again: 0, hard: 0, gotIt: 0 };
   index.value = 0;
   revealed.value = false;
+  hintRevealed.value = false;
 }
 </script>
 
@@ -121,5 +129,7 @@ function retry() {
 .review { max-width: 40rem; margin: 2rem auto; padding: 1rem; text-align: center; }
 .review-card { background: var(--tertiary-color); color: var(--primary-color); border: 1px solid var(--primary-color); border-radius: 0.5rem; padding: 1rem; margin: 1rem 0; overflow-wrap: anywhere; }
 .card-text { font-size: 1.25rem; white-space: pre-wrap; }
+.review-hint { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review :deep(.iconAction) { padding: 0.6rem; }
 button { margin: 0.4rem; padding: 0.6rem 1rem; cursor: pointer; }
 </style>

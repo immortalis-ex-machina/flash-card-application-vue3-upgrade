@@ -69,6 +69,24 @@ describe('review sessions', () => {
     } finally { app.unmount(); }
   });
 
+  test('shows a hint only when requested and hides it on the next card', async () => {
+    vi.mocked(axios.get).mockResolvedValueOnce({ data: { cards: [{ ...cards[0], hint: 'A clue' }, { ...cards[1], hint: 'Next clue' }] } });
+    const root = document.createElement('div');
+    const app = createApp(ReviewSession, { deckId: 'deck', backFirst: false });
+    app.mount(root);
+    await flush();
+    expect(root.textContent).not.toContain('A clue');
+    (root.querySelector('[aria-label="Show hint"]') as HTMLButtonElement).click();
+    await nextTick();
+    expect(root.textContent).toContain('A clue');
+    [...root.querySelectorAll('button')].find(button => button.textContent === 'Reveal answer')!.click();
+    await nextTick();
+    [...root.querySelectorAll('button')].find(button => button.textContent === 'Remembered easily')!.click();
+    await flush();
+    expect(root.textContent).not.toContain('Next clue');
+    app.unmount();
+  });
+
   test('only includes new and due cards, and reports when none are due', async () => {
     const future = new Date(Date.now() + 86400000).toISOString();
     vi.mocked(axios.get).mockResolvedValue({ data: { cards: [{ ...cards[0], reviewDueAt: future }, cards[1]] } });
